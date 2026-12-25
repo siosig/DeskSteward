@@ -40,7 +40,7 @@ WindowsMetrics never opens a listening port of its own; it only makes outbound H
 | Item | Requirement |
 | --- | --- |
 | OS | Windows 10 (21H2+) or Windows 11, or Windows Server 2016+ (windows_exporter has known compatibility issues on Server 2012 R2 and earlier) |
-| .NET | The Releases zip is self-contained (bundles its own .NET 11 runtime) — no separate install needed. Building from source requires the [.NET 11 SDK](https://dotnet.microsoft.com/download) (11.0.100 or a later 11.0.x, pinned by `global.json`). Requires an x86-64-v2 or newer CPU (any PC that meets the Windows 11 requirements qualifies). |
+| .NET | The Releases zip is self-contained (bundles its own .NET 11 runtime) — no separate install needed. Building from source requires the [.NET 11 SDK](https://dotnet.microsoft.com/download) (11.0.101 or a later 11.0.x, pinned by `global.json`). Requires an x86-64-v2 or newer CPU (any PC that meets the Windows 11 requirements qualifies). |
 | Privileges | WindowsMetrics itself runs as a standard user. **LibreHardwareMonitor requires administrator rights.** windows_exporter runs as a Windows service under SYSTEM |
 
 ## Install the dependencies
@@ -111,10 +111,17 @@ If `winget configure` isn't available in your environment, the same end state ca
 
 ### Option A2: Build the framework-dependent MSI installer
 
-`WindowsInstaller/` is a [WiX v5](https://wixtoolset.org/) project that packages a **framework-dependent** build (it needs the [.NET 11 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/11.0) installed; the MSI refuses to install without it). It installs per user to `%LOCALAPPDATA%\Programs\WindowsMetrics` (no administrator rights), adds a Start menu shortcut, and offers an optional "Start at logon" feature.
+`WindowsInstaller/` is a [WiX v7](https://wixtoolset.org/) project that packages a **framework-dependent** build (it needs the [.NET 11 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/11.0) installed; the MSI refuses to install without it). It installs per user to `%LOCALAPPDATA%\Programs\WindowsMetrics` (no administrator rights), adds a Start menu shortcut, and registers WindowsMetrics as a startup app (turn it off under Settings → Apps → Startup if you don't want it). Running the MSI over an installed older or same version removes it and installs again; exit WindowsMetrics from the tray first.
+
+**WiX license (building the MSI only).** WiX v7 requires you to accept its [Open Source Maintenance Fee (OSMF) EULA](https://docs.firegiant.com/wix/osmf/) before it will build. Accept it in one of two ways:
+
+- `pwsh ./Build-Installer.ps1 -AcceptWixEula` — accepts for that run only.
+- `wix eula accept wix7` — once per user per PC (requires the `wix` command-line tool).
+
+If you use WiX binary releases to generate revenue and your annual gross revenue is US$10,000 or more, a maintenance fee applies; you must accept the EULA even if no fee applies to you. None of this affects running the app or Options A and B.
 
 ```powershell
-pwsh ./Build-Installer.ps1   # -> artifacts/installer/WindowsMetrics-<version>-x64.msi
+pwsh ./Build-Installer.ps1 -AcceptWixEula   # -> artifacts/installer/WindowsMetrics-<version>-x64.msi
 ```
 
 The MSI is unsigned, so SmartScreen may warn on first run.

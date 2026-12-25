@@ -117,4 +117,33 @@ public class PublishConfigurationTests
         Assert.Equal("latestFeature", sdk.GetProperty("rollForward").GetString());
         Assert.False(sdk.GetProperty("allowPrerelease").GetBoolean());
     }
+
+    [Fact]
+    public void InstallerProject_DoesNotAcceptWixEula()
+    {
+        // Committing the acceptance would accept the EULA on behalf of everyone who clones the repository.
+        var doc = XDocument.Load(Path.Combine(FindRepoRoot(), "WindowsInstaller", "WindowsInstaller.wixproj"));
+        Assert.Empty(doc.Descendants("AcceptEula"));
+    }
+
+    [Fact]
+    public void InstallerPackage_ReplacesInstalledVersionsAndRegistersStartup()
+    {
+        XNamespace wix = "http://wixtoolset.org/schemas/v4/wxs";
+        var doc = XDocument.Load(Path.Combine(FindRepoRoot(), "WindowsInstaller", "Package.wxs"));
+
+        var upgrade = Assert.Single(doc.Descendants(wix + "MajorUpgrade"));
+        Assert.Equal("yes", upgrade.Attribute("AllowSameVersionUpgrades")?.Value);
+
+        var feature = Assert.Single(doc.Descendants(wix + "Feature"));
+        Assert.Contains(feature.Elements(wix + "ComponentRef"), e => e.Attribute("Id")?.Value == "AutoStartEntry");
+    }
+
+    [Fact]
+    public void InstallerScript_BuildsTheMsiNonIncrementally()
+    {
+        // WiX does not track harvested files, so an incremental build packages stale binaries.
+        var script = File.ReadAllText(Path.Combine(FindRepoRoot(), "Build-Installer.ps1"));
+        Assert.Contains("--no-incremental", script);
+    }
 }

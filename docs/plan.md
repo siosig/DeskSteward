@@ -5,7 +5,7 @@
 ソリューション（`WindowsMetrics.slnx`）は 2 つのプロジェクトからなる。
 
 - `WindowsMetrics`: WPF アプリ本体（WinForms の `NotifyIcon` をトレイアイコンに併用する）。
-- `WindowsMetrics.Tests`: xUnit のテスト。
+- `WindowsMetrics.Tests`: xUnit v3 のテスト。
 
 `WindowsMetrics` の主なフォルダの役割は次のとおり。
 
@@ -27,7 +27,7 @@
 ## ランタイムと SDK
 
 - ランタイムは .NET 11、言語は C# 15。両プロジェクトとも `net11.0-windows` を対象にし、`LangVersion` は指定せず TFM の既定に任せる（TFM と言語版の対応を二重に管理しないため）。
-- `global.json` は `version` を `11.0.100`、`rollForward` を `latestFeature`、`allowPrerelease` を `false` にしている。`latestFeature` は 11.0.1xx から 11.0.9xx までを許し 12 以降へは進まない。主版 11 を示しつつ、パッチや feature band の更新で `global.json` を書き換えずに済む。`latestMajor` は SDK 12 でも通ってしまい主版を示せず、`disable` は SDK の更新のたびに書き換えが要る。
+- `global.json` は `version` を `11.0.101`、`rollForward` を `latestFeature`、`allowPrerelease` を `false` にしている。下限を 11.0.101 にしたのは、CVE の修正を含むこの版より古い SDK でビルドさせないためである。`latestFeature` は下限以降の 11.0.1xx から 11.0.9xx までを許し 12 以降へは進まない。主版 11 を示しつつ、新しい SDK を使うだけなら `global.json` の書き換えは要らない。`latestMajor` は SDK 12 でも通ってしまい主版を示せず、`disable` は SDK の更新のたびに書き換えが要る。
 - 対応する SDK が無い環境では、`dotnet build` が「A compatible .NET SDK was not found」と要求した版・`global.json` の場所を出して止まる。
 
 ### 例外の記録
@@ -54,11 +54,14 @@
 
 ## MSI インストーラ（framework-dependent）
 
-- `WindowsInstaller/`（WiX v5、`WindowsInstaller.wixproj`・`Package.wxs`）が、framework-dependent の publish 出力を per-user の MSI にまとめる。生成は `Build-Installer.ps1`（出力: `artifacts/installer/WindowsMetrics-<version>-x64.msi`）。
+- `WindowsInstaller/`（WiX v7、`WindowsInstaller.wixproj`・`Package.wxs`）が、framework-dependent の publish 出力を per-user の MSI にまとめる。生成は `Build-Installer.ps1`（出力: `artifacts/installer/WindowsMetrics-<version>-x64.msi`）。スクリプトは MSI を `--no-incremental` でビルドする。WiX の増分ビルドは `Files` で取り込む publish 出力の変化を検知せず、古いバイナリ入りの MSI を出すためである。あわせて、ビルド前に同じ版の MSI を消し、ビルド後に無ければ失敗する。
+- WiX v7 のビルドには OSMF EULA への同意が要る。同意はリポジトリに書かない（`.wixproj` に `AcceptEula` を置くと、複製した人が知らずに同意したことになる）。ビルドする人が `Build-Installer.ps1 -AcceptWixEula`（その実行だけ）か `wix eula accept wix7` で同意する。
 - csproj の self-contained・単一ファイルの設定（上節）は変えない。スクリプトがコマンドラインで `PublishSelfContained=false`・`PublishSingleFile=false`・`PublishReadyToRun=false` を上書きし、`OutputPath` を `artifacts/build-fdd/` に分けて、実行中の exe による `bin/` のロックを避ける。
 - 前提確認: `WixToolset.Netfx.wixext` の `DotNetCompatibilityCheck`（desktop・x64・11.0.0）が満たされないと MSI は導入を拒否する。
-- 導入先は `%LOCALAPPDATA%\Programs\WindowsMetrics`（管理者権限不要）。ファイルがキーパスの per-user コンポーネントは ICE38・ICE64・ICE91 に触れるため、`SuppressIces` で意図的に抑止している。
-- 任意機能 `AutoStart` が HKCU の Run キーを書く。アンインストールで導入フォルダを削除する。
+- 導入先は `%LOCALAPPDATA%\Programs\WindowsMetrics`（管理者権限不要）。ファイルがキーパスの per-user コンポーネントは ICE38・ICE64・ICE91 に触れるため（ICE61 は次項）、`SuppressIces` で意図的に抑止している。
+- スタートアップアプリへの登録（HKCU の Run キー）は本体の機能 `Main` に含め、常に行う。任意機能にすると、大型アップグレードが以前の「選択なし」を引き継ぎ、登録されないためである。利用者は Windows の「設定」でオフにできる。
+- `MajorUpgrade` に `AllowSameVersionUpgrades="yes"` を指定し、導入済みの古い版と同じ版を削除してから入れ直す（作り直しても版番号が変わらないため）。同じ版が削除の範囲に入ることを指摘する ICE61 は `SuppressIces` で抑止する。新しい版の上への導入は拒否する。アンインストールで導入フォルダを削除する。
+- `PublishConfigurationTests` の `InstallerPackage_ReplacesInstalledVersionsAndRegistersStartup` が、同じ版の置き換えと登録を固定する。
 
 ## アイコンの埋め込み
 
@@ -82,5 +85,7 @@
 
 ## テスト方針
 
+- テストは Microsoft.Testing.Platform で実行する。`global.json` の `test.runner` の指定が必要で、無いと `dotnet test` が失敗する。実行は `dotnet test --solution WindowsMetrics.slnx`。カバレッジは `--coverlet --coverlet-output-format cobertura` を足して取る。
+- `PublishConfigurationTests` の `InstallerProject_DoesNotAcceptWixEula` が、`.wixproj` に `AcceptEula` を書いていないことを固定する。`InstallerScript_BuildsTheMsiNonIncrementally` が、`Build-Installer.ps1` の `--no-incremental` の指定を固定する。
 - `PublishConfigurationTests` が、公開設定の各プロパティの値、素の `RuntimeIdentifier`・`SelfContained` が未設定であること、アイコンが `Content` でなく `EmbeddedResource`（`LogicalName` が `AppIconResource.ResourceName` と一致）であること、両プロジェクトの TFM が `net11.0-windows` であること、.NET に連動するパッケージ（`System.Management`・`Microsoft.Extensions.Hosting`・`Microsoft.Extensions.Http`）が 11.x であること、`global.json` が主版 11・`latestFeature`・`allowPrerelease=false` であることを固定する。
 - `AppIconResourceTests` が、埋め込みアイコンがアセンブリから読めることと、そのバイト列がリポジトリの `Assets\app.ico` と一致することを固定する。

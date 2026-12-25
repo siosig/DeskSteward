@@ -40,7 +40,7 @@ WindowsMetrics 自身は待ち受けポートを一切開かない。2 つのロ
 | 項目 | 要件 |
 | --- | --- |
 | OS | Windows 10（21H2 以降）または Windows 11、あるいは Windows Server 2016 以降（windows_exporter 側に Server 2012 R2 以前との既知の互換性問題あり） |
-| .NET | Releases の zip は自己完結型（.NET 11 ランタイム同梱）で追加インストール不要。ソースからビルドする場合は [.NET 11 SDK](https://dotnet.microsoft.com/download)（11.0.100 以降の 11.0.x。`global.json` で指定）が必要。x86-64-v2 以上の CPU が必要（Windows 11 の要件を満たす PC なら該当） |
+| .NET | Releases の zip は自己完結型（.NET 11 ランタイム同梱）で追加インストール不要。ソースからビルドする場合は [.NET 11 SDK](https://dotnet.microsoft.com/download)（11.0.101 以降の 11.0.x。`global.json` で指定）が必要。x86-64-v2 以上の CPU が必要（Windows 11 の要件を満たす PC なら該当） |
 | 権限 | WindowsMetrics 本体は標準ユーザーで動作する。**LibreHardwareMonitor は管理者権限が必須。** windows_exporter は SYSTEM 権限の Windows サービスとして動作する |
 
 ## 依存ソフトの導入
@@ -108,6 +108,23 @@ winget configure          -f .config/configuration.winget --accept-configuration
 1. [Releases](../../releases) ページから `WindowsMetrics-vX.Y.Z-win-x64.zip` をダウンロードする。
 2. 任意の場所に展開し `WindowsMetrics.exe` を実行する。zip の中身は `WindowsMetrics.exe` 1 つだけで、任意の場所に置いて実行できる。自己完結型のため .NET ランタイムの追加インストールは不要。
 3. 実行ファイルはコード署名されていないため、初回実行時に Windows SmartScreen が「認識されないアプリ」と警告することがある。**詳細情報** → **実行** を選ぶ。署名証明書を持たないオープンソースの未署名バイナリでは想定内の挙動。
+
+### 方法 A2: framework-dependent の MSI インストーラを作る
+
+`WindowsInstaller/` は [WiX v7](https://wixtoolset.org/) のプロジェクトで、**framework-dependent** ビルドをまとめる（[.NET 11 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/11.0) の導入が必要で、無いと MSI は導入を拒否する）。導入先はユーザーごとの `%LOCALAPPDATA%\Programs\WindowsMetrics`（管理者権限は不要）。スタートメニューのショートカットを作り、WindowsMetrics をスタートアップアプリに登録する（不要なら「設定」→「アプリ」→「スタートアップ」でオフにする）。古い版または同じ版が導入済みの状態で MSI を実行すると、削除してから入れ直す。実行前にトレイから WindowsMetrics を終了する。
+
+**WiX の使用許諾（MSI をビルドする場合のみ）。** WiX v7 は、[Open Source Maintenance Fee（OSMF）の EULA](https://docs.firegiant.com/wix/osmf/) に同意しないとビルドできない。同意の方法は次の 2 つ。
+
+- `pwsh ./Build-Installer.ps1 -AcceptWixEula`: その実行だけに効く。
+- `wix eula accept wix7`: 利用者・PC ごとに 1 回（`wix` のコマンドラインツールが必要）。
+
+WiX のバイナリ版を収益活動に使い、年間総収入が US$10,000 以上の利用者には、メンテナンス料がかかる。料金の対象外でも同意は必要。アプリの利用や方法 A・B には関係しない。
+
+```powershell
+pwsh ./Build-Installer.ps1 -AcceptWixEula   # -> artifacts/installer/WindowsMetrics-<version>-x64.msi
+```
+
+MSI は未署名のため、初回実行時に SmartScreen が警告することがある。
 
 ### 方法 B: ソースからビルド
 
