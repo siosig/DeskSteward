@@ -21,8 +21,6 @@ public partial class DateTimeSection : UserControl
 
     private void UpdateTime()
     {
-        var now = DateTime.Now;
-        LocalTime.Text = now.ToString("yyyy-MM-dd  HH:mm:ss");
-        UtcTime.Text = "UTC " + DateTime.UtcNow.ToString("HH:mm:ss");
+        LocalTime.Text = DateTime.Now.ToString("yyyy-MM-dd  HH:mm:ss");
     }
 }
