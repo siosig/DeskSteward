@@ -40,7 +40,7 @@
                                VerticalAlignment="Center" Margin="8,0,4,0"
                                TextTrimming="CharacterEllipsis"/>
                     <StackPanel Grid.Column="2" Orientation="Horizontal">
-                        <Button x:Name="SettingsBtn" Content="⚙" Command="{Binding Settings.TogglePanelCommand}"
+                        <Button x:Name="SettingsBtn" Content="⚙" Command="{Binding OpenSettingsCommand}"
                                 Width="28" Height="28" Foreground="#60FFFFFF" FontSize="12" Cursor="Hand">
                             <Button.Style>
                                 <Style TargetType="Button">
@@ -92,63 +92,6 @@
             </Border>
             <!-- Sections -->
             <StackPanel Margin="0,2,0,6">
-                <!-- Settings panel -->
-                <Border x:Name="SettingsPanel"
-                        Visibility="{Binding Settings.IsPanelVisible, Converter={StaticResource BoolToVisibility}}"
-                        CornerRadius="8" Background="#10FFFFFF" Margin="6,3" Padding="10,8"
-                        BorderBrush="#12FFFFFF" BorderThickness="1">
-                    <StackPanel>
-                        <TextBlock Text="Font settings" Foreground="#C0FFFFFF" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                        <Grid Margin="0,0,0,4">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="70"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="Font" Foreground="#80FFFFFF" VerticalAlignment="Center"/>
-                            <ComboBox x:Name="FontFamilyCb" Grid.Column="1"
-                                      ItemsSource="{Binding Settings.FontFamilies}"
-                                      SelectedItem="{Binding Settings.SelectedFontFamily}"
-                                      Background="#2A2A2A" Foreground="#E0E0E0" BorderBrush="#505050">
-                                <ComboBox.ItemContainerStyle>
-                                    <Style TargetType="ComboBoxItem">
-                                        <Setter Property="Background" Value="#2A2A2A"/>
-                                        <Setter Property="Foreground" Value="#E0E0E0"/>
-                                        <Style.Triggers>
-                                            <Trigger Property="IsHighlighted" Value="True">
-                                                <Setter Property="Background" Value="#3D6B99"/>
-                                                <Setter Property="Foreground" Value="White"/>
-                                            </Trigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ComboBox.ItemContainerStyle>
-                            </ComboBox>
-                        </Grid>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="70"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="Size" Foreground="#80FFFFFF" VerticalAlignment="Center"/>
-                            <ComboBox x:Name="FontSizeCb" Grid.Column="1"
-                                      ItemsSource="{Binding Settings.FontSizes}"
-                                      SelectedItem="{Binding Settings.SelectedFontSize}"
-                                      Background="#2A2A2A" Foreground="#E0E0E0" BorderBrush="#505050">
-                                <ComboBox.ItemContainerStyle>
-                                    <Style TargetType="ComboBoxItem">
-                                        <Setter Property="Background" Value="#2A2A2A"/>
-                                        <Setter Property="Foreground" Value="#E0E0E0"/>
-                                        <Style.Triggers>
-                                            <Trigger Property="IsHighlighted" Value="True">
-                                                <Setter Property="Background" Value="#3D6B99"/>
-                                                <Setter Property="Foreground" Value="White"/>
-                                            </Trigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ComboBox.ItemContainerStyle>
-                            </ComboBox>
-                        </Grid>
-                    </StackPanel>
-                </Border>
                 <!-- Calendar & time (collapsible) -->
                 <Border CornerRadius="8" Background="#08FFFFFF" Margin="6,3"
                         BorderBrush="#12FFFFFF" BorderThickness="1">

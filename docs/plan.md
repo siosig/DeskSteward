@@ -1,5 +1,5 @@
 ---
-description: "WindowsMetrics の設計（層の構成と依存の向き・データの流れ・公開設定・MSI・アイコン・終了処理・静的解析の例外・見送った C# 15 / .NET 11 の機能・テスト方針）。構造や設定を変える作業のときに読む。"
+description: "WindowsMetrics の設計（層の構成と依存の向き・データの流れ・統合した機能のスレッドと FeatureHost・フックの共有・Kuroko との排他・UiStrings・公開設定・MSI・アイコン・終了処理・静的解析の例外・見送った C# 15 / .NET 11 の機能・テスト方針）。構造や設定を変える作業のときに読む。"
 updated: 2026-12-26
 ---
 
@@ -16,16 +16,18 @@ updated: 2026-12-26
 
 | 層 | 主な内容 | 参照してよい層 |
 | --- | --- | --- |
-| `Models/` | スナップショット（`Display/MetricsSnapshot`）、推移データ（`Trends/`）、時計の計算（`Clock/`） | なし |
-| `Services/` | 外部への口（`Abstractions/`）、パース（`MetricsParser`・`Parsing/`）、センサーの選択（`Sensors/`）、取得（`Scraping/`）、`MetricsChannel`、`SnapshotPump` | Models |
-| `Infrastructure/` | レジストリ（`Settings/AppSettings`・`WindowPositionStore`）、仮想デスクトップ、WMI、Dispatcher の実装 | Services、Models |
-| `ViewModels/` | 画面の状態。`MainViewModel` と領域ごとの子 ViewModel | Services、Models |
-| `Views/`（`MainWindow` を含む） | 表示（`Sections/`・`Controls/`・`Converters/`）、Win32・トレイ・Mica・フォント・アイコン（`Shell/`） | ViewModels、`Services.Abstractions`、Models |
-| `Composition/`（`App` を含む） | DI の登録、ログの設定、単一インスタンス | すべて |
+| `Models/` | スナップショット（`Display/MetricsSnapshot`）、推移データ（`Trends/`）、時計の計算（`Clock/`）、統合した機能の設定と規則（`Features/`・`Ime/`・`Hotkeys/` など機能名のフォルダ）、文言（`Localization/`） | なし |
+| `Services/` | 外部への口（`Abstractions/`）、パース（`MetricsParser`・`Parsing/`）、センサーの選択（`Sensors/`）、取得（`Scraping/`）、`MetricsChannel`、`SnapshotPump`、統合した機能のロジック（`Features/FeatureHost` と機能名のフォルダ）、`Diagnostics/FeatureLog` | Models |
+| `Infrastructure/` | レジストリ（`Settings/AppSettings`・`WindowPositionStore`・`FeatureSettingsStore`）、仮想デスクトップ、WMI、Dispatcher の実装、Win32（`Interop/`）、機能スレッド（`Threading/`）、フックと前面の監視（`Input/`）、印と背景画像のウィンドウ（`Overlays/`）、機能ごとの OS 操作 | Services、Models |
+| `ViewModels/` | 画面の状態。`MainViewModel` と領域ごとの子 ViewModel、設定画面のページ（`Settings/`） | Services、Models |
+| `Views/`（`MainWindow` を含む） | 表示（`Sections/`・`Controls/`・`Converters/`・`Settings/`）、Win32・トレイ・Mica・フォント・アイコン（`Shell/`） | ViewModels、`Services.Abstractions`、Models |
+| `Composition/`（`App` を含む） | DI の登録（`ServiceRegistration`・`FeatureRegistration`）、ログの設定、単一インスタンス | すべて |
+
+印と背景画像のウィンドウは XAML を使わない Win32 のウィンドウなので、`Infrastructure/Overlays` に置く（`Views` は `Infrastructure` を参照できないため）。`LayerDependencyTests` は、層の向きに加えて、`Models` が `FeatureLog`・`Serilog` を参照しないこと、`Models` と `Services` がレジストリや現在時刻などを直接使わないこと、`DllImport` を使わないことも検査する。
 
 依存の向きは `WindowsMetrics.Tests/Architecture/LayerDependencyTests` がソースを走査して守る。`Services` に純粋な変換・レジストリ・WMI・Win32・トレイが混在すると依存の向きが読めないので、OS に触れる型を `Infrastructure` と `Views/Shell` へ出した。インターフェースは、テストで差し替えるか層をまたぐ口にだけ置く。
 
-起動は `App.Application_Startup` が行う。`SingleInstanceGuard` を取得し（取得できなければ何も作らずに終了する）、`LoggingSetup` で Serilog を設定し、Generic Host に `ServiceRegistration.AddWindowsMetrics` で登録する。設定を読んでフォントを適用し、ホストを開始してから、`MainWindow`・`SnapshotPump`・トレイの順に用意する。
+起動は `App.Application_Startup` が行う。最初の引数が `/powertoggle` なら、常駐側へ名前付きイベントで依頼するか（`Infrastructure/Power/PowerToggleSignal`）、常駐側が無ければその場で切り替え、ホストもログも作らずに終了する。それ以外は `SingleInstanceGuard` を取得し（取得できなければ何も作らずに終了する）、`LoggingSetup` で Serilog を設定し、Generic Host に `ServiceRegistration.AddWindowsMetrics` で登録する。設定を読んでフォントを適用し、ホストを開始してから、`MainWindow`・`SnapshotPump`・トレイの順に用意してウィンドウを表示する。その後に `FeatureHost.StartAsync` を待たずに始める。機能の失敗でメトリクスの表示を遅らせたり終了させたりしないためである。
 
 データの流れは次のとおり。
 
@@ -38,13 +40,50 @@ updated: 2026-12-26
 
 ViewModel は CommunityToolkit.Mvvm の `[ObservableProperty]`（partial プロパティ）と `[RelayCommand]` で書く。手書きの変更通知とコードビハインドの中継をなくすためである。生成される setter は同値を通知しないので、同じ値でも再描画が要る推移は、毎回増える改訂番号（`TrendRevision`）で通知する。
 
+## 統合した機能のスレッド
+
+統合した機能は、メトリクス表示の UI スレッドから分けて動かす。マクロの待ちが表示を止めないようにし、DPI 認識の違いをメインウィンドウに持ち込まないためである。
+
+| スレッド | 担当 |
+| --- | --- |
+| WPF の UI スレッド | メインウィンドウ・トレイ・設定画面 |
+| 機能スレッド（`WindowsMetrics.Features`、STA、Per-Monitor V2） | `FeatureHost`、印と背景画像、前面ウィンドウの通知、カーソルの追跡、ホットキーの実行、電源モードの切り替え |
+| フックのスレッド（`WindowsMetrics.KeyboardHook`） | 低レベルキーボードフックのコールバックだけ。受けた処理は機能スレッドへ移す |
+| スレッドプール | IME の判定、優先度の監視、全デスクトップ表示、起動アプリの配置 |
+
+- `Infrastructure/Threading/FeatureThread`（`IFeatureDispatcher`）は、最初に使うときにスレッドを作る。処理の未捕捉の例外は記録して続ける。
+- 機能スレッドは UI スレッドを同期的に待たない。UI スレッドが機能スレッドを待つのは、ログオフ等の `StopForSessionEnd`（上限 2 秒）だけである。
+- モニターの座標を扱う処理（モニターの列挙、配置の取得と適用、ピクセルの判定）は、`DpiAwarenessScope` でそのスレッドを Per-Monitor V2 にする。プロセスとメインウィンドウの DPI 認識は変えない。
+
+## FeatureHost
+
+`Services/Features/FeatureHost` が、統合した機能の開始・停止・設定の反映を受け持ち、`IFeatureHost`（設定画面）・`ITrayFeatures`（トレイ）・`IFeatureCommands`（内部コマンド）を同じ実体で実装する。
+
+- 設定の実体は機能スレッドだけが読み書きし、他のスレッドには複製を渡す。設定画面の変更は、`ApplyAsync` に渡す編集の処理として機能スレッドで実行し、値の丸め・保存・反映の順に進める。
+- `SyncFeatures` が、設定と実際の動作をそろえる（開始時・適用・切り替えの後）。無効な機能はフック・タイマー・監視を作らない。各手順は個別に例外を捕まえ、1 つの失敗で他を止めない。Kuroko が常駐中（`allowed` が偽）なら、印・背景画像・規則・ホットキーを止め、トレイのホットキー一覧を空にする。
+- `RulesFeature` は、優先度の監視（`ProcessPriorityMonitor`）に規則の複製（`Clone`）を渡す。監視は別のスレッドで動き、規則の状態を値で比べるため、設定の実体を共有しない。
+- `FeatureHost` は内部コマンド（`CommandExecutor`）を通じて自分自身を呼び返すので、`AppCommands` には `Func<IFeatureCommands>` を渡して DI の循環を避ける。
+- 静的な `FeatureLog` は移植したコードが使い、既存のコードは `ILogger<T>` のままにする。ログのレベルは `LoggingLevelSwitch` で、統合した機能の分だけ切り替える。
+
+## キーボードフックの共有
+
+低レベルキーボードフックは `Infrastructure/Input/KeyboardHook` の 1 つにまとめ、IME の監視とホットキーが共有する。`Acquire` の参照数で、最初の利用者が現れたら専用スレッドでフックを入れ、最後の利用者が返したら外す。コールバックはキーを消費せず、ログの出力・整形・待ちをしない。
+
+## Kuroko との排他
+
+自動の機能が 1 つでも有効な間、`Infrastructure/Features/KurokoGuard` が Mutex `Kuroko_SingleInstance` を保持する。移植元の Kuroko と同時に動くと、フック・印・ルール適用が二重になるためである。取得できなければ Kuroko が常駐中とみなし、自動の機能を無効として扱って通知する。全部無効にすると解放する。
+
+## 文言（UiStrings）
+
+画面の文言は `Models/Localization/UiStrings.resx`（英語、`NeutralLanguage` は `en`）と `UiStrings.ja.resx`（日本語）に置く。アクセサは `internal static class UiStrings` に手書きする。デザイナー生成のコードに頼らず、キーの追加が差分で読め、`Models` の型として XAML の `x:Static` から参照できるようにするためである。resx の全キーとアクセサの一致、両言語のキーと書式の位置の一致は、テストで固定する。
+
 ## カレンダーのアナログ時計
 
 `Views/Controls/AnalogClock` が `OnRender` で描き、`CalendarSection` の日付の背面に置く。計算は `Models/Clock/`（角度は `ClockGeometry`、日付またぎ時の表示月は `CalendarRollover`）に分ける。更新の 1 秒タイマーは、セクションが見えている間だけ動く。
 
 ## 仮想デスクトップ名
 
-`Infrastructure/Desktop/VirtualDesktopReader` が `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops` の `CurrentVirtualDesktop`・`VirtualDesktopIDs`・`Desktops\{GUID}\Name` を読み、`MainWindow` の 500 ms の `DispatcherTimer` が `DesktopViewModel.Refresh` を呼んで反映する。この構造は公式仕様ではないので、想定外の形なら表示を隠すだけにする。内部 COM インターフェース（`IVirtualDesktopManagerInternal`）は、Windows のビルドで定義が変わるため使わない。
+`Infrastructure/Desktop/VirtualDesktopReader` が `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops` の `CurrentVirtualDesktop`・`VirtualDesktopIDs`・`Desktops\{GUID}\Name` を読み、`MainWindow` の 500 ms の `DispatcherTimer` が `DesktopViewModel.Refresh` を呼んで反映する。この構造は公式仕様ではないので、想定外の形なら表示を隠すだけにする。デスクトップ名の表示には、内部 COM インターフェース（`IVirtualDesktopManagerInternal`）を使わない。Windows のビルドで定義が変わるためである。全デスクトップ表示とウィンドウのデスクトップ間の移動は、公開の API が無いので内部 COM に頼り、失敗してもその機能だけが止まるようにする。
 
 ## ランタイムと SDK
 
@@ -103,13 +142,14 @@ WPF の `Application.Exit` で `await` した後の処理は実行されない�
 
 トレイの `Exit`（2 回目以降の要求は無視する）は、次の順に進める。
 
-1. トレイのアイコンを破棄し、ウィンドウを隠す。
-2. `IHost.StopAsync` を最大 5 秒待つ。
-3. ホストを破棄し、`Shutdown()` を呼ぶ。ここで `Closing` が走り、ウィンドウの位置が保存される。
+1. トレイのアイコンを破棄し、ウィンドウを隠し、設定画面を閉じる。
+2. `FeatureHost.StopAsync` を最大 5 秒待ち、`FeatureThread` を破棄する。待ち受け・ホットキー・監視・印と背景画像・電源モードのバックアップ・Mutex を順に片付ける。全デスクトップ表示は解除しない。
+3. `IHost.StopAsync` を最大 5 秒待つ。
+4. ホストを破棄し、`Shutdown()` を呼ぶ。ここで `Closing` が走り、ウィンドウの位置が保存される。
 
-`Application_Exit` は同期処理だけを行う（残っていればトレイの破棄、`SingleInstanceGuard` の解放、`Log.CloseAndFlush`）。二重起動とログオフもここを通る。ログオフ時は `StopAsync` を待たない。
+`Application_Exit` は同期処理だけを行う（残っていればトレイの破棄、`FeatureHost.StopForSessionEnd`、`SingleInstanceGuard` の解放、`Log.CloseAndFlush`）。二重起動とログオフもここを通る。ログオフ時はホストの `StopAsync` を待たず、機能の停止だけを最大 2 秒待つ。
 
-.NET 11 では、`BackgroundService` の `ExecuteAsync` が失敗していると `IHost.StopAsync` がその例外を再スローする。2 の await は `try`/`catch (Exception)` で囲み、`Log.Warning` に記録して終了を続ける。失敗そのものはホストが発生時に記録済みである。
+.NET 11 では、`BackgroundService` の `ExecuteAsync` が失敗していると `IHost.StopAsync` がその例外を再スローする。3 の await は `try`/`catch (Exception)` で囲み、`Log.Warning` に記録して終了を続ける。失敗そのものはホストが発生時に記録済みである。2 の例外と時間切れも `Log.Warning` に記録して続ける。
 
 出典: https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/11/ihost-runasync-stopasync-throw-backgroundservice-failure
 
@@ -128,7 +168,7 @@ WPF の `Application.Exit` で `await` した後の処理は実行されない�
 | IDE0005 | 有効にしない | ビルドで効かせるには `GenerateDocumentationFile` が要り、公開出力と CS1591 に影響する |
 | IDE0305 | 有効にしない | LINQ の連鎖は `ToArray()` の方が読みやすい |
 
-Win32 の呼び出しは `[LibraryImport]` で `Views/Shell/NativeMethods` に集める。生成コードのために `AllowUnsafeBlocks=true` が要る（手書きの `unsafe` は書かない）。
+Win32 の呼び出しは `[LibraryImport]` で、画面用は `Views/Shell/NativeMethods`、統合した機能用は `Infrastructure/Interop/` に集める。生成コードのために `AllowUnsafeBlocks=true` が要る（手書きの `unsafe` は書かない）。
 
 ## C# 15 / .NET 11 の機能で見送ったもの
 

@@ -10,6 +10,8 @@ using WindowsMetrics.Services;
 using WindowsMetrics.Services.Abstractions;
 using WindowsMetrics.Services.Scraping;
 using WindowsMetrics.ViewModels;
+using WindowsMetrics.ViewModels.Settings;
+using WindowsMetrics.Views.Settings;
 using WindowsMetrics.Views.Shell;
 
 namespace WindowsMetrics.Composition;
@@ -31,13 +33,18 @@ internal static class ServiceRegistration
         services.AddSingleton<MetricsParser>();
         services.AddSingleton<SnapshotPump>();
 
-        services.AddSingleton<SettingsViewModel>();
+        services.AddSingleton<FontSettingsViewModel>();
+        services.AddSingleton<ISettingsDialogs, SettingsDialogs>();
+        services.AddTransient<SettingsWindowViewModel>();
+        services.AddTransient<SettingsWindow>();
+        services.AddSingleton(sp => new SettingsWindowOpener(sp.GetRequiredService<SettingsWindow>));
+        services.AddSingleton<ISettingsWindowOpener>(sp => sp.GetRequiredService<SettingsWindowOpener>());
         services.AddSingleton<CalendarViewModel>();
         services.AddSingleton<DesktopViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
 
-        return services.AddScraping();
+        return services.AddFeatures().AddScraping();
     }
 
     private static IServiceCollection AddScraping(this IServiceCollection services)

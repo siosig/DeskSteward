@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "features": {
+    "processPriority": false,
+    "desktopPins": false,
+    "startupApps": true,
+    "hotkeys": false
+  },
+  "mouseCursorIndicator": {
+    "isVisible": true,
+    "size": 34.0,
+    "opacity": 0.9,
+    "offsetX": 15.0,
+    "offsetY": 15.0
+  },
+  "imeOnText": "あ",
+  "imeOffText": "A",
+  "processPriorityRules": [],
+  "pollingIntervalSeconds": 1,
+  "logLevel": "warn",
+  "pixelVerificationIntervalMs": 2000,
+  "hotkeySettings": {
+    "hotkeys": [],
+    "categories": [],
+    "globalOptions": {
+      "hookMode": "auto",
+      "distinguishLeftRightModifiers": false,
+      "foregroundExcludeProcesses": [],
+      "mouseDelayMs": 0,
+      "playSoundOnExecution": false
+    }
+  },
+  "backgroundImage": {
+    "isVisible": false,
+    "size": 128.0,
+    "opacity": 1.0,
+    "imagePath": "",
+    "position": null
+  },
+  "desktopPinRules": [],
+  "startupApps": [
+    {
+      "exePath": "C:\\Program Files\\Example\\example.exe",
+      "arguments": "--tray",
+      "isEnabled": true,
+      "placement": {
+        "desktop": 2,
+        "x": -8,
+        "y": 10,
+        "width": 1362,
+        "height": 792,
+        "state": "maximized"
+      }
+    },
+    {
+      "exePath": "C:\\Tools\\sample.exe",
+      "arguments": "",
+      "isEnabled": false,
+      "placement": null
+    }
+  ]
+}

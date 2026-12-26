@@ -1,7 +1,14 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Windows;
+using System.Windows.Controls;
+using WindowsMetrics.Infrastructure.Settings;
 using WindowsMetrics.Tests.Support;
+using WindowsMetrics.Tests.Support.Features;
+using WindowsMetrics.ViewModels;
+using WindowsMetrics.ViewModels.Settings;
+using WindowsMetrics.Views.Settings;
+using WindowsMetrics.Views.Shell;
 using WindowsMetrics.Views.Sections;
 
 namespace WindowsMetrics.Tests.Views;
@@ -9,6 +16,8 @@ namespace WindowsMetrics.Tests.Views;
 [Collection(WpfCollection.Name)]
 public sealed class BindingErrorTests(WpfFixture wpf)
 {
+    private const string SettingsRegPath = @"Software\WindowsMetricsTests_SettingsWindow";
+
     private sealed class CollectingListener : TraceListener
     {
         public List<string> Messages { get; } = [];
@@ -54,6 +63,31 @@ public sealed class BindingErrorTests(WpfFixture wpf)
         return listener.Messages;
     }
 
+    [Fact]
+    public async Task SettingsWindow_ReportsNoBindingErrors()
+    {
+        var errors = await CollectBindingErrorsAsync(() => wpf.RunAsync(() =>
+        {
+            var viewModel = new SettingsWindowViewModel(
+                new FakeFeatureHost(),
+                new InlineUiDispatcher(),
+                new FakeSettingsDialogs(),
+                new FontSettingsViewModel(new AppSettings(SettingsRegPath), new AppFontService(Application.Current)));
+            var window = new SettingsWindow(viewModel);
+            window.Initialize();
+            var content = (FrameworkElement)window.Content;
+            var tabs = (TabControl)window.FindName("Tabs");
+            for (var i = 0; i < tabs.Items.Count; i++)
+            {
+                tabs.SelectedIndex = i;
+                SectionTestHost.Layout(content);
+            }
+            window.Close();
+            return true;
+        }));
+
+        Assert.Empty(errors);
+    }
     [Fact]
     public async Task Sections_BoundToViewModel_ReportNoBindingErrors()
     {

@@ -8,9 +8,9 @@ public sealed class SettingsAndCalendarViewModelTests
     private readonly FakeSettings _settings = new();
     private readonly FakeFonts _fonts = new();
 
-    private SettingsViewModel CreateInitialized()
+    private FontSettingsViewModel CreateInitialized()
     {
-        var viewModel = new SettingsViewModel(_settings, _fonts);
+        var viewModel = new FontSettingsViewModel(_settings, _fonts);
         viewModel.Initialize();
         return viewModel;
     }

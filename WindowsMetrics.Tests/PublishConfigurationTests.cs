@@ -82,6 +82,37 @@ public class PublishConfigurationTests
         Assert.Equal(AppIconResource.ResourceName, (string?)item.Attribute("LogicalName"));
     }
 
+    [Fact]
+    public void ImeBackgroundImage_IsEmbeddedInTheAssembly()
+    {
+        // The image is read at runtime from the assembly, so the single exe needs no loose file.
+        const string resourceName = "WindowsMetrics.Assets.ime-on-background.png";
+        var item = FindItem("EmbeddedResource", @"Assets\ime-on-background.png");
+        Assert.NotNull(item);
+        Assert.Equal(resourceName, (string?)item.Attribute("LogicalName"));
+        Assert.Contains(resourceName, typeof(AppIconResource).Assembly.GetManifestResourceNames());
+    }
+
+    [Fact]
+    public void JapaneseStrings_AreBuiltAsSatelliteInSubfolder()
+    {
+        // English is the neutral language; Japanese ships as ja\WindowsMetrics.resources.dll.
+        Assert.Equal("en", GetPropertyValue("NeutralLanguage"));
+        Assert.True(File.Exists(Path.Combine(AppContext.BaseDirectory, "ja", "WindowsMetrics.resources.dll")));
+    }
+
+    [Fact]
+    public void InstallerPackage_HarvestsPublishSubfolders()
+    {
+        // The recursive wildcard is what carries subfolders such as ja\ into the MSI.
+        XNamespace wix = "http://wixtoolset.org/schemas/v4/wxs";
+        var doc = XDocument.Load(Path.Combine(FindRepoRoot(), "WindowsInstaller", "Package.wxs"));
+
+        var files = Assert.Single(doc.Descendants(wix + "Files"));
+        Assert.Equal("$(PublishDir)**", files.Attribute("Include")?.Value);
+        Assert.Empty(files.Elements(wix + "Exclude"));
+    }
+
     [Theory]
     [InlineData("WindowsMetrics/WindowsMetrics.csproj")]
     [InlineData("WindowsMetrics.Tests/WindowsMetrics.Tests.csproj")]

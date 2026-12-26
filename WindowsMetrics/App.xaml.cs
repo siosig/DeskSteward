@@ -5,10 +5,15 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Serilog;
 using WindowsMetrics.Composition;
+using WindowsMetrics.Infrastructure.Power;
 using WindowsMetrics.Infrastructure.Settings;
+using WindowsMetrics.Infrastructure.Threading;
+using WindowsMetrics.Services.Features;
 using WindowsMetrics.Services;
 using WindowsMetrics.Services.Abstractions;
+using WindowsMetrics.Services.Abstractions.Features;
 using WindowsMetrics.ViewModels;
+using WindowsMetrics.Views.Settings;
 using WindowsMetrics.Views.Shell;
 
 namespace WindowsMetrics;
@@ -25,9 +30,23 @@ public partial class App : Application
     private MainWindow? _mainWindow;
     private TrayIconService? _trayIcon;
     private bool _exitRequested;
+    private FeatureHost? _featureHost;
+    private FeatureThread? _featureThread;
 
     private async void Application_Startup(object sender, StartupEventArgs e)
     {
+        // Before the single-instance check, so that it works while the app is resident.
+        if (e.Args is [var first, ..] && string.Equals(first, "/powertoggle", StringComparison.OrdinalIgnoreCase))
+        {
+            // Without a resident instance the mode is switched here, with no notification and no backup.
+            if (!PowerToggleSignal.TrySignal())
+            {
+                new PowerModeService().Toggle();
+            }
+            Shutdown();
+            return;
+        }
+
         _instanceGuard = SingleInstanceGuard.TryAcquire(InstanceName);
         if (_instanceGuard is null)
         {
@@ -42,8 +61,45 @@ public partial class App : Application
         _mainWindow = _host.Services.GetRequiredService<MainWindow>();
         _host.Services.GetRequiredService<SnapshotPump>()
             .Start(_host.Services.GetRequiredService<MainViewModel>().Apply);
-        _trayIcon = new TrayIconService(_mainWindow, RequestExitAsync);
+        _trayIcon = new TrayIconService(
+            _mainWindow,
+            _host.Services.GetRequiredService<ISettingsWindowOpener>(),
+            _host.Services.GetRequiredService<ITrayFeatures>(),
+            RequestExitAsync);
         _mainWindow.Show();
+        StartFeatures(_host.Services);
+    }
+
+    // Not awaited: the metrics window must not wait for the features, and their failure must not end the app.
+    private async void StartFeatures(IServiceProvider services)
+    {
+        _featureHost = services.GetRequiredService<FeatureHost>();
+        _featureThread = services.GetRequiredService<FeatureThread>();
+        try
+        {
+            await _featureHost.StartAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "The integrated features failed to start");
+        }
+    }
+
+    private async Task StopFeaturesAsync()
+    {
+        var featureHost = _featureHost;
+        _featureHost = null;
+        if (featureHost is null) return;
+
+        try
+        {
+            await featureHost.StopAsync().WaitAsync(StopTimeout);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "The integrated features did not stop cleanly");
+        }
+        _featureThread?.Dispose();
     }
 
     private IHost BuildHost()
@@ -74,8 +130,10 @@ public partial class App : Application
 
         DisposeTrayIcon();
         _mainWindow?.Hide();
+        _host?.Services.GetRequiredService<SettingsWindowOpener>().Close();
         try
         {
+            await StopFeaturesAsync();
             await StopHostAsync();
         }
         finally
@@ -111,6 +169,8 @@ public partial class App : Application
     private void Application_Exit(object sender, ExitEventArgs e)
     {
         DisposeTrayIcon();
+        _featureHost?.StopForSessionEnd();
+        _featureHost = null;
         _instanceGuard?.Dispose();
         Log.CloseAndFlush();
     }

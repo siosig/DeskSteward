@@ -93,7 +93,6 @@ public partial class MainWindow : Window
         }
 
         SyncClockTimer();
-        _viewModel.Settings.Initialize();
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)
@@ -111,9 +110,6 @@ public partial class MainWindow : Window
     {
         Hide();
     }
-
-    public void ToggleSettings() => _viewModel.Settings.TogglePanelCommand.Execute(null);
-
     private void CalendarHeader_Toggle(object sender, MouseButtonEventArgs e) =>
         _viewModel.Calendar.ToggleCommand.Execute(null);
 

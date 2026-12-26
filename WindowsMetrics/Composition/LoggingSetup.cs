@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using Serilog;
 using Serilog.Events;
+using WindowsMetrics.Services.Diagnostics;
 
 namespace WindowsMetrics.Composition;
 
@@ -17,6 +18,7 @@ internal static class LoggingSetup
             .MinimumLevel.Information()
             .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
             .MinimumLevel.Override("System", LogEventLevel.Warning)
+            .MinimumLevel.Override(FeatureLog.SourcePrefix, FeatureLog.LevelSwitch)
             .WriteTo.File(
                 Path.Combine(logDirectory, "windowsmetrics-.log"),
                 formatProvider: CultureInfo.CurrentCulture,

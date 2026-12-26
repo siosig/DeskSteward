@@ -1,11 +1,10 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using WindowsMetrics.Services.Abstractions;
 
 namespace WindowsMetrics.ViewModels;
 
-/// <summary>フォントの選択と設定パネルの開閉を扱う。</summary>
-public sealed partial class SettingsViewModel(IUserSettings settings, IAppFontService fonts) : ObservableObject
+/// <summary>フォントの選択を扱う。変更はその場で保存し、反映する。</summary>
+public sealed partial class FontSettingsViewModel(IUserSettings settings, IAppFontService fonts) : ObservableObject
 {
     private bool _isInitializing;
 
@@ -20,9 +19,6 @@ public sealed partial class SettingsViewModel(IUserSettings settings, IAppFontSe
 
     [ObservableProperty]
     public partial double? SelectedFontSize { get; set; }
-
-    [ObservableProperty]
-    public partial bool IsPanelVisible { get; private set; }
 
     public void Initialize()
     {
@@ -40,9 +36,6 @@ public sealed partial class SettingsViewModel(IUserSettings settings, IAppFontSe
             _isInitializing = false;
         }
     }
-
-    [RelayCommand]
-    private void TogglePanel() => IsPanelVisible = !IsPanelVisible;
 
     partial void OnSelectedFontFamilyChanged(string? value)
     {

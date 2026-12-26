@@ -1,6 +1,6 @@
 # WindowsMetrics
 
-A lightweight, always-on-top-free system monitor widget for Windows 11 (WPF / .NET 11). It shows CPU, memory, GPU, disk, network, and temperature sensors right on your desktop.
+A lightweight, always-on-top-free system monitor widget for Windows 11 (WPF / .NET 11). It shows CPU, memory, GPU, disk, network, and temperature sensors right on your desktop. It also includes [integrated features](#integrated-features) such as an IME indicator, power mode switching, and global hotkeys.
 
 > Japanese version: [README.ja.md](README.ja.md)
 
@@ -11,10 +11,11 @@ A lightweight, always-on-top-free system monitor widget for Windows 11 (WPF / .N
 3. [Install the dependencies](#install-the-dependencies)
 4. [Install WindowsMetrics](#install-windowsmetrics)
 5. [Verify it's working](#verify-its-working)
-6. [Configuration](#configuration)
-7. [Security notes](#security-notes)
-8. [Troubleshooting](#troubleshooting)
-9. [License](#license)
+6. [Integrated features](#integrated-features)
+7. [Configuration](#configuration)
+8. [Security notes](#security-notes)
+9. [Troubleshooting](#troubleshooting)
+10. [License](#license)
 
 ## Overview
 
@@ -163,6 +164,77 @@ $lhm | Select-String "^lhm_memory_temperature_celsius"                 # DIMM (m
 ```
 
 Each command should return at least one line. If a command returns nothing, that card's temperature (and, for CPU/GPU/Mother, its min/max/avg row) will show "--". This is most often because LibreHardwareMonitor isn't running as Administrator — it needs elevation to read hardware sensors at all — or because your hardware doesn't expose that particular sensor (e.g. some motherboards don't report every Mother-row item; see [Troubleshooting](#troubleshooting)).
+
+## Integrated features
+
+The following features, formerly provided by the separate Kuroko app, are part of WindowsMetrics. They run in one process with one tray icon and need no administrator rights. **Every feature that runs by itself is disabled by default**; enable the ones you want in the Settings window.
+
+| Feature | What it does |
+| --- | --- |
+| IME indicator | Shows a mark near the mouse cursor while the Japanese IME is on. Its color follows the power mode (best power efficiency: blue, balanced: red, best performance: yellow) |
+| Background image | Shows an image in a screen corner while the Japanese IME is on. Ctrl+drag to move it; the position is saved |
+| Power mode switching | From the tray menu, a hotkey, or `/powertoggle` (always available) |
+| Process priority rules | Applies a priority to the processes you list, optionally restricting them to E-cores on CPUs that have them (up to 30) |
+| Show on all desktops | Sets the apps you list to "Show on all desktops" for virtual desktops (up to 30) |
+| Startup apps | Launches the registered programs when WindowsMetrics starts and restores their saved position, size, virtual desktop, and window state (up to 30) |
+| Global hotkeys | Binds key combinations to launching an app, URL, or folder, or to internal commands (volume, power, window operations, virtual desktops, text pasting, and more). One key can run up to 50 internal commands in order |
+
+The text of these features is shown in Japanese when the Windows display language is Japanese and in English otherwise (the tray's `Settings` and `Exit` are always in English).
+
+### Settings window
+
+Open it with ⚙ in the main window or `Settings` in the tray menu. It has six tabs.
+
+| Tab | What you configure |
+| --- | --- |
+| Font | Display font and size (saved as soon as you choose) |
+| General | IME indicator, background image, log level |
+| Priority rules | Feature switch, rules, polling interval |
+| All desktops | Feature switch, rules, status |
+| Startup apps | Feature switch, programs, arguments, window placement (takes effect at the next start) |
+| Hotkeys | Feature switch, key and action bindings |
+
+Changes other than the font take effect with "OK" or "Apply".
+
+### Tray menu
+
+Right-click the tray icon to toggle the indicator or the background image, choose the power mode, run a hotkey (when hotkeys are enabled and some entry is marked to appear in the tray), open `Settings`, or `Exit`. Double-click shows the main window. The integrated features keep running when the main window is closed.
+
+### `/powertoggle`
+
+```powershell
+WindowsMetrics.exe /powertoggle
+```
+
+Switches from balanced to best power efficiency, and from any other mode to balanced. If WindowsMetrics is running, the resident instance switches the mode and shows a notification; otherwise the mode is switched and the process exits.
+
+### Where the settings are stored
+
+The integrated features keep their settings as JSON in the `settings` value of the registry key `HKEY_CURRENT_USER\Software\WindowsMetrics\Features`. State such as the record of applied show-on-all-desktops settings is kept in `%LOCALAPPDATA%\WindowsMetrics\state`.
+
+### Migrating from Kuroko
+
+Kuroko and the integrated features do not run at the same time. While Kuroko is running, the integrated features are paused, and a notification and a warning in the Settings window tell you so (the metrics display keeps working).
+
+1. Exit both Kuroko and WindowsMetrics. If your Kuroko settings are from an older version, start Kuroko 1.5.19 once and save the settings first.
+2. Run the migration script from the repository root (PowerShell 7 is required). With `-WhatIf` it only reports the counts and writes nothing.
+
+   ```powershell
+   pwsh ./tools/Migrate-KurokoSettings.ps1 -WhatIf
+   pwsh ./tools/Migrate-KurokoSettings.ps1
+   ```
+
+3. Turn off Kuroko's auto-start or uninstall Kuroko, then start WindowsMetrics.
+
+The script neither changes nor deletes Kuroko's settings. Features you used in Kuroko are migrated as enabled. Existing destination settings are backed up before being overwritten.
+
+### Features that rely on undocumented mechanisms
+
+Show on all desktops and moving windows between virtual desktops use mechanisms that Windows does not publish, so a Windows update may break them. In that case only the affected feature stops and shows the reason, and your entries are kept.
+
+- Show on all desktops does not support Microsoft Store (UWP) apps.
+- What a rule applied is undone when you delete or disable the rule and apply. Exiting or uninstalling the app does not undo it.
+- When changing a priority or operating a window requires administrator rights, the app does not elevate; it reports the failure.
 
 ## Configuration
 

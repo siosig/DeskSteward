@@ -8,13 +8,20 @@ using WindowsMetrics.Infrastructure.Desktop;
 using WindowsMetrics.Infrastructure.Settings;
 using WindowsMetrics.Models;
 using WindowsMetrics.Models.Display;
+using WindowsMetrics.Services.Abstractions;
 using WindowsMetrics.ViewModels;
 using WindowsMetrics.Views.Sections;
-using WindowsMetrics.Views.Shell;
 
 namespace WindowsMetrics.Tests.Support;
 
 public sealed record AppliedSnapshot(double MemoryUsedBytes, bool OnUiThread);
+
+internal sealed class NoSettingsWindow : ISettingsWindowOpener
+{
+    public void Open()
+    {
+    }
+}
 
 /// <summary>Applies snapshots to the view model and builds the views bound to it.</summary>
 public sealed class SectionTestHost : IDisposable
@@ -31,9 +38,10 @@ public sealed class SectionTestHost : IDisposable
         _wpf = wpf;
         var settings = new AppSettings(TestRegPath);
         _viewModel = new MainViewModel(
-            new SettingsViewModel(settings, new AppFontService(Application.Current)),
-            new CalendarViewModel(settings),
-            new DesktopViewModel(new VirtualDesktopReader()));
+                        new CalendarViewModel(settings),
+            new DesktopViewModel(new VirtualDesktopReader()),
+            new NoSettingsWindow());
+
     }
 
     public IReadOnlyList<AppliedSnapshot> Applied => _applied;

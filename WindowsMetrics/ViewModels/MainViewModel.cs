@@ -1,16 +1,19 @@
+using CommunityToolkit.Mvvm.Input;
 using WindowsMetrics.Models.Display;
 using WindowsMetrics.Models.Trends;
+using WindowsMetrics.Services.Abstractions;
 
 namespace WindowsMetrics.ViewModels;
 
 /// <summary>セクションの ViewModel を束ね、取得結果を適用する順序を決める。</summary>
-public sealed class MainViewModel
+public sealed partial class MainViewModel
 {
     private readonly MetricTrends _trends = new();
+    private readonly ISettingsWindowOpener _settingsWindow;
 
-    public MainViewModel(SettingsViewModel settings, CalendarViewModel calendar, DesktopViewModel desktop)
+    public MainViewModel(CalendarViewModel calendar, DesktopViewModel desktop, ISettingsWindowOpener settingsWindow)
     {
-        Settings = settings;
+        _settingsWindow = settingsWindow;
         Calendar = calendar;
         Desktop = desktop;
         Memory = new(_trends.MemoryUsage);
@@ -26,9 +29,11 @@ public sealed class MainViewModel
     public TemperatureViewModel Temperature { get; }
     public DiskViewModel Disk { get; } = new();
     public NetworkViewModel Network { get; } = new();
-    public SettingsViewModel Settings { get; }
     public CalendarViewModel Calendar { get; }
     public DesktopViewModel Desktop { get; }
+
+    [RelayCommand]
+    private void OpenSettings() => _settingsWindow.Open();
 
     public void Apply(MetricsSnapshot snapshot)
     {

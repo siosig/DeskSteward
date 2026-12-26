@@ -41,6 +41,43 @@ public sealed class LayerDependencyTests
         Assert.Empty(violations);
     }
 
+    [Theory]
+    [InlineData("Models", @"\bFeatureLog\b|\bSerilog\b")]
+    [InlineData("Models", OsAccess)]
+    [InlineData("Services", OsAccess)]
+    public void Sources_InLayer_DoNotReachTheOsOrTheLogDirectly(string layer, string forbidden) =>
+        Assert.Empty(Matches(Path.Combine(ProjectRoot(), layer), forbidden));
+
+    [Fact]
+    public void Sources_DoNotUseDllImport() => Assert.Empty(Matches(ProjectRoot(), @"\[DllImport\b"));
+
+    // The terms are assembled so that this file does not contain them.
+    [Fact]
+    public void Sources_CarryNoThirdPartyLicenseText()
+    {
+        var terms = string.Join('|', "GNU General " + "Public License", "Lasto" + "vicka");
+        var tests = Path.GetFullPath(Path.Combine(ProjectRoot(), "..", "WindowsMetrics.Tests"));
+
+        Assert.Empty(Matches(ProjectRoot(), terms));
+        Assert.Empty(Matches(tests, terms));
+    }
+
+    private const string OsAccess =
+        @"\bLibraryImport\b|\bNativeMethods\b|\bRegistry\b|\bEnvironment\.TickCount|\bDateTime\.(?:Utc)?Now\b";
+
+    private static List<string> Matches(string directory, string pattern)
+    {
+        var files = Directory.GetFiles(directory, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .ToList();
+        Assert.NotEmpty(files);
+        return [.. files
+            .SelectMany(file => File.ReadLines(file).Select((line, index) => (file, line, number: index + 1)))
+            .Where(x => !x.line.TrimStart().StartsWith("//", StringComparison.Ordinal) && Regex.IsMatch(x.line, pattern))
+            .Select(x => $"{Path.GetRelativePath(directory, x.file)}:{x.number}: {x.line.Trim()}")];
+    }
+
     private static string ProjectRoot([CallerFilePath] string testFile = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(testFile)!, "..", "..", "WindowsMetrics"));
 }

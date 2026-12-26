@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 9,
+  "mouseCursorIndicator": {
+    "isVisible": true,
+    "size": 40.0,
+    "opacity": 0.8,
+    "offsetX": 12.0,
+    "offsetY": 18.0
+  },
+  "imeOnText": "あ",
+  "imeOffText": "A",
+  "isFirstLaunch": false,
+  "processPriorityRules": [
+    {
+      "processName": "example.exe",
+      "targetPriority": "BelowNormal",
+      "maxBackoffExponent": 4,
+      "isEnabled": true,
+      "useECoreOnly": true
+    },
+    {
+      "processName": "sample",
+      "targetPriority": "High",
+      "maxBackoffExponent": 6,
+      "isEnabled": false,
+      "useECoreOnly": false
+    }
+  ],
+  "pollingIntervalSeconds": 3,
+  "logLevel": "debug",
+  "pixelVerificationIntervalMs": 1500,
+  "hotkeySettings": {
+    "hotkeys": [
+      {
+        "note": "サンプルを起動",
+        "icon": 1,
+        "category": 12,
+        "exe": "C:\\Tools\\sample.exe",
+        "args": "--name \"a b\" <x>&y",
+        "dir": "C:\\Tools",
+        "sound": "C:\\Tools\\sample.wav",
+        "modifiers": 3,
+        "vkey": 65,
+        "scanCode": 30,
+        "cmd": -1,
+        "cmdShow": 3,
+        "opacity": 200,
+        "priority": 2,
+        "disable": false,
+        "multInst": true,
+        "trayMenu": true,
+        "autoStart": true,
+        "ask": true,
+        "delay": true,
+        "admin": true,
+        "distinguishLR": false
+      },
+      {
+        "note": "連続コマンド",
+        "icon": 0,
+        "category": 0,
+        "exe": "",
+        "args": "",
+        "dir": "",
+        "sound": "",
+        "modifiers": 8,
+        "vkey": 66,
+        "scanCode": 48,
+        "cmd": 1,
+        "cmdShow": 0,
+        "opacity": 0,
+        "priority": 1,
+        "disable": true,
+        "multInst": false,
+        "trayMenu": false,
+        "autoStart": false,
+        "ask": false,
+        "delay": false,
+        "admin": false,
+        "distinguishLR": false,
+        "sequence": {
+          "intervalMs": 250,
+          "following": [
+            {
+              "cmd": 2,
+              "args": "next"
+            }
+          ]
+        }
+      }
+    ],
+    "categories": [
+      {
+        "id": 12,
+        "name": "開発",
+        "displayOrder": 1,
+        "colorLabel": "#FF0000"
+      }
+    ],
+    "globalOptions": {
+      "hookMode": "low_level",
+      "distinguishLeftRightModifiers": true,
+      "foregroundExcludeProcesses": [
+        "game.exe"
+      ],
+      "mouseDelayMs": 20,
+      "playSoundOnExecution": true
+    }
+  },
+  "backgroundImage": {
+    "isVisible": true,
+    "size": 160.0,
+    "opacity": 0.5,
+    "imagePath": "C:\\Images\\sample.png",
+    "position": {
+      "monitorId": "\\\\.\\DISPLAY1",
+      "anchor": "bottomRight",
+      "offsetX": 24.0,
+      "offsetY": 32.0
+    }
+  },
+  "desktopPinRules": [
+    {
+      "processName": "notepad",
+      "isEnabled": false
+    }
+  ],
+  "startupApps": [
+    {
+      "exePath": "C:\\Program Files\\Example\\example.exe",
+      "arguments": "--tray",
+      "isEnabled": true,
+      "placement": {
+        "desktop": 2,
+        "x": -8,
+        "y": 10,
+        "width": 1362,
+        "height": 792,
+        "state": "maximized"
+      }
+    },
+    {
+      "exePath": "C:\\Tools\\sample.exe",
+      "arguments": "",
+      "isEnabled": false,
+      "placement": null
+    }
+  ]
+}
