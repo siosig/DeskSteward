@@ -11,8 +11,6 @@ namespace WindowsMetrics.Services.Parsing;
 /// double-quoted strings inside the label braces, e.g. LibreHardwareMonitor's own
 /// <c>lhm_memory_temperature_celsius {"sensorName"="DIMM 0", ...} 45.4</c> output.
 /// Malformed lines are skipped rather than throwing, so one bad sample never takes down a scrape.
-/// See specs/004-windowsmetrics-github-publish/contracts/provider-metrics.md for the exact grammar
-/// this was written against.
 /// </summary>
 public static class PrometheusTextParser
 {

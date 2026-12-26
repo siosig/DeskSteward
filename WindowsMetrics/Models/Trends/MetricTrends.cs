@@ -14,9 +14,7 @@ public enum TrendGroups
 /// <summary>
 /// Owns every trend series shown on screen and decides, from each incoming snapshot's
 /// <see cref="SnapshotOrigin"/>, whether that snapshot should advance any of them. UI-agnostic
-/// and independent of any dispatcher, so it can be unit tested directly. See
-/// specs/005-ui-section-restructure/contracts/trend-graph.md "MetricTrends.Record" for the
-/// exact recording rules this implements.
+/// and independent of any dispatcher, so it can be unit tested directly.
 /// </summary>
 public sealed class MetricTrends
 {

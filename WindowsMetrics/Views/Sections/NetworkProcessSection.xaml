@@ -9,7 +9,7 @@
             BorderThickness="1" Padding="10,8" Margin="6,3">
         <StackPanel>
             <TextBlock Text="N: Network" Foreground="#C5FFFFFF" Margin="0,0,0,2"/>
-            <ItemsControl ItemsSource="{Binding TopNetProc}">
+            <ItemsControl ItemsSource="{Binding TopProcesses}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Grid Margin="0,1">

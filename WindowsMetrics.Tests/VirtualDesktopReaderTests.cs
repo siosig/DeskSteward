@@ -1,5 +1,5 @@
 using Microsoft.Win32;
-using WindowsMetrics.Services;
+using WindowsMetrics.Infrastructure.Desktop;
 
 namespace WindowsMetrics.Tests;
 

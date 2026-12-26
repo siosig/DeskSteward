@@ -1,12 +1,13 @@
 using Microsoft.Win32;
+using WindowsMetrics.Services.Abstractions;
 
-namespace WindowsMetrics.Services;
+namespace WindowsMetrics.Infrastructure.Desktop;
 
 /// <summary>
 /// Reads the current virtual desktop from Explorer's registry values. The layout is undocumented,
 /// so anything unexpected yields null instead of an error.
 /// </summary>
-public sealed class VirtualDesktopReader(string regPath = VirtualDesktopReader.DefaultRegPath)
+public sealed class VirtualDesktopReader(string regPath = VirtualDesktopReader.DefaultRegPath) : IVirtualDesktopReader
 {
     public const string DefaultRegPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops";
 

@@ -1,3 +1,8 @@
+---
+description: "WindowsMetrics の設計（層の構成と依存の向き・データの流れ・公開設定・MSI・アイコン・終了処理・静的解析の例外・見送った C# 15 / .NET 11 の機能・テスト方針）。構造や設定を変える作業のときに読む。"
+updated: 2026-12-26
+---
+
 # WindowsMetrics 設計
 
 ## 構成
@@ -7,22 +12,31 @@
 - `WindowsMetrics`: WPF アプリ本体（WinForms の `NotifyIcon` をトレイアイコンに併用する）。
 - `WindowsMetrics.Tests`: xUnit v3 のテスト。
 
-`WindowsMetrics` の主なフォルダの役割は次のとおり。
+`WindowsMetrics` は 1 プロジェクトのまま、フォルダ（名前空間）で層に分ける。
 
-| フォルダ | 役割 |
-| --- | --- |
-| `Services/` | 設定（`AppSettings`）、パース（`MetricsParser`・`Parsing/`）、取得（`Scraping/`）、`MetricsChannel`、トレイアイコン、ウィンドウ位置、アイコン資源（`AppIconResource`） |
-| `ViewModels/` | 画面の状態（`MainViewModel`） |
-| `Views/` | セクションごとの UserControl（`Sections/`）、グラフ描画（`Controls/`）、値の変換（`Converters/`） |
-| `Models/` | スナップショット（`Display/MetricsSnapshot`）、推移データ（`Trends/`）、時計の計算（`Clock/`）、プロバイダーの状態など |
+| 層 | 主な内容 | 参照してよい層 |
+| --- | --- | --- |
+| `Models/` | スナップショット（`Display/MetricsSnapshot`）、推移データ（`Trends/`）、時計の計算（`Clock/`） | なし |
+| `Services/` | 外部への口（`Abstractions/`）、パース（`MetricsParser`・`Parsing/`）、センサーの選択（`Sensors/`）、取得（`Scraping/`）、`MetricsChannel`、`SnapshotPump` | Models |
+| `Infrastructure/` | レジストリ（`Settings/AppSettings`・`WindowPositionStore`）、仮想デスクトップ、WMI、Dispatcher の実装 | Services、Models |
+| `ViewModels/` | 画面の状態。`MainViewModel` と領域ごとの子 ViewModel | Services、Models |
+| `Views/`（`MainWindow` を含む） | 表示（`Sections/`・`Controls/`・`Converters/`）、Win32・トレイ・Mica・フォント・アイコン（`Shell/`） | ViewModels、`Services.Abstractions`、Models |
+| `Composition/`（`App` を含む） | DI の登録、ログの設定、単一インスタンス | すべて |
 
-起動は `App.Application_Startup` が行う。単一インスタンスのミューテックスを取り、Serilog を設定し、Generic Host（`Host.CreateApplicationBuilder`）に `AppSettings`・`MetricsChannel`・`MetricsParser`・`MainViewModel`・`MainWindow`・`PrometheusScraper`・`ScrapeHostedService` を登録して開始する。
+依存の向きは `WindowsMetrics.Tests/Architecture/LayerDependencyTests` がソースを走査して守る。`Services` に純粋な変換・レジストリ・WMI・Win32・トレイが混在すると依存の向きが読めないので、OS に触れる型を `Infrastructure` と `Views/Shell` へ出した。インターフェースは、テストで差し替えるか層をまたぐ口にだけ置く。
+
+起動は `App.Application_Startup` が行う。`SingleInstanceGuard` を取得し（取得できなければ何も作らずに終了する）、`LoggingSetup` で Serilog を設定し、Generic Host に `ServiceRegistration.AddWindowsMetrics` で登録する。設定を読んでフォントを適用し、ホストを開始してから、`MainWindow`・`SnapshotPump`・トレイの順に用意する。
 
 データの流れは次のとおり。
 
 1. `ScrapeHostedService`（`BackgroundService`）が取得先（`ScrapeTarget`）ごとに独立した `PeriodicTimer` のループを回し、`PrometheusScraper` で取得する。
-2. 共有の `MetricsParser` で `MetricsSnapshot` にし、成功・失敗のどちらでも `MetricsChannel` の `Writer` に書く。失敗時も最後の値を引き継いだスナップショットを出すので、UI は空にならない。
-3. `MainViewModel` が `MetricsChannel.Reader.ReadAllAsync` で読み、UI スレッドで画面の状態を更新する。`MetricsChannel` は読み手 1 つの無制限チャネルである。
+2. 共有の `MetricsParser` で `MetricsSnapshot` にし、成功・失敗のどちらでも `MetricsChannel` の `Writer` に書く。失敗時も最後の値を引き継いだスナップショットを出すので、UI は空にならない。`MetricsParser` は領域ごとのパーサー（`Parsing/Domains/`）を呼ぶ。
+3. `SnapshotPump` が `MetricsChannel.Reader.ReadAllAsync` で読み、`IUiDispatcher` を通して UI スレッドで `MainViewModel.Apply` を 1 件ずつ呼ぶ。`MetricsChannel` は読み手 1 つの無制限チャネルである。
+4. `MainViewModel.Apply` が子 ViewModel に反映し、各セクションは自分の ViewModel の変更通知で描き直す。
+
+`SnapshotPump` を `BackgroundService` にしないのは、反映の失敗でホスト全体が止まらないようにするためである。反映に失敗すると、エラーを 1 回ログに残して画面の更新だけを止め、アプリは残す。
+
+ViewModel は CommunityToolkit.Mvvm の `[ObservableProperty]`（partial プロパティ）と `[RelayCommand]` で書く。手書きの変更通知とコードビハインドの中継をなくすためである。生成される setter は同値を通知しないので、同じ値でも再描画が要る推移は、毎回増える改訂番号（`TrendRevision`）で通知する。
 
 ## カレンダーのアナログ時計
 
@@ -30,7 +44,7 @@
 
 ## 仮想デスクトップ名
 
-`Services/VirtualDesktopReader` が `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops` の `CurrentVirtualDesktop`・`VirtualDesktopIDs`・`Desktops\{GUID}\Name` を読み、`MainWindow` が 500 ms の `DispatcherTimer` で反映する。この構造は公式仕様ではないので、想定外の形なら表示を隠すだけにする。内部 COM インターフェース（`IVirtualDesktopManagerInternal`）は、Windows のビルドで定義が変わるため使わない。
+`Infrastructure/Desktop/VirtualDesktopReader` が `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops` の `CurrentVirtualDesktop`・`VirtualDesktopIDs`・`Desktops\{GUID}\Name` を読み、`MainWindow` の 500 ms の `DispatcherTimer` が `DesktopViewModel.Refresh` を呼んで反映する。この構造は公式仕様ではないので、想定外の形なら表示を隠すだけにする。内部 COM インターフェース（`IVirtualDesktopManagerInternal`）は、Windows のビルドで定義が変わるため使わない。
 
 ## ランタイムと SDK
 
@@ -83,16 +97,62 @@
 
 `ExcludeFromSingleFile` で隣接ファイルとして置く方式は、公開出力が exe 1 つにならないのでやめた。`IncludeAllContentForSelfExtract` による自己展開は、展開先への書き込みが要り、書き込めない環境で起動に失敗する恐れが増えるので採らなかった。`ApplicationIcon`（exe のファイルアイコン）は従来どおり残す。
 
-## .NET 11 の挙動変更への追従
+## 終了処理
 
-.NET 11 では、`BackgroundService` の `ExecuteAsync` が失敗していると `IHost.StopAsync` がその例外を再スローする。`ScrapeHostedService` は `BackgroundService` で、`App.Application_Exit`（`async void`）が `StopAsync` を await するので、何もしないと終了時に未処理例外になり、ミューテックスの解放とログのフラッシュが飛ばされる。
+WPF の `Application.Exit` で `await` した後の処理は実行されない（小さな WPF アプリで実測）。そのため、待つ必要がある後始末は `Shutdown()` の前に行う。
 
-そのため `App.Application_Exit` は `StopAsync` の await を `try`/`catch (Exception)` で囲み、`Log.Warning` に記録して後始末（ミューテックスの解放・`Log.CloseAndFlushAsync`）を続ける。失敗そのものはホストが発生時に記録済みである。
+トレイの `Exit`（2 回目以降の要求は無視する）は、次の順に進める。
+
+1. トレイのアイコンを破棄し、ウィンドウを隠す。
+2. `IHost.StopAsync` を最大 5 秒待つ。
+3. ホストを破棄し、`Shutdown()` を呼ぶ。ここで `Closing` が走り、ウィンドウの位置が保存される。
+
+`Application_Exit` は同期処理だけを行う（残っていればトレイの破棄、`SingleInstanceGuard` の解放、`Log.CloseAndFlush`）。二重起動とログオフもここを通る。ログオフ時は `StopAsync` を待たない。
+
+.NET 11 では、`BackgroundService` の `ExecuteAsync` が失敗していると `IHost.StopAsync` がその例外を再スローする。2 の await は `try`/`catch (Exception)` で囲み、`Log.Warning` に記録して終了を続ける。失敗そのものはホストが発生時に記録済みである。
 
 出典: https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/11/ihost-runasync-stopasync-throw-backgroundservice-failure
 
+## 静的解析
+
+`Directory.Build.props`（`.csproj` だけに適用）で `AnalysisLevel=latest-recommended`・`EnforceCodeStyleInBuild=true`・`TreatWarningsAsErrors=true` にし、書き方の規則は `.editorconfig` で選ぶ。`AnalysisLevel` の複合値は `AnalysisMode` より優先されるので、`AnalysisMode` は書かない。
+
+例外は次のとおり。
+
+| 規則 | 扱い | 理由 |
+| --- | --- | --- |
+| CA1707 | テストだけ無効 | テスト名の `対象_条件_結果` を保つ |
+| CA1001 | `App` の属性で抑制 | `Application` の寿命はプロセスと同じで、終了処理が破棄する |
+| CA1711 | `WpfCollection` の属性で抑制 | xUnit のコレクション定義の命名に合わせる |
+| NU1901〜NU1904 | 警告のまま | 脆弱性の公表だけで、コードを変えていないビルドを止めない |
+| IDE0005 | 有効にしない | ビルドで効かせるには `GenerateDocumentationFile` が要り、公開出力と CS1591 に影響する |
+| IDE0305 | 有効にしない | LINQ の連鎖は `ToArray()` の方が読みやすい |
+
+Win32 の呼び出しは `[LibraryImport]` で `Views/Shell/NativeMethods` に集める。生成コードのために `AllowUnsafeBlocks=true` が要る（手書きの `unsafe` は書かない）。
+
+## C# 15 / .NET 11 の機能で見送ったもの
+
+コレクション式の引数（`[with(...)]`）、拡張ブロック、partial プロパティは使う。次は見送った。
+
+| 対象 | 見送る理由 |
+| --- | --- |
+| `union`・`closed` | 候補の `ProviderHealth` は既存テストがプロパティを直接読む。3 状態のために書き換えが広がる |
+| ラベル付き `break`／`continue` | 多重ループを抜けるフラグが無い |
+| 拡張インデクサー | 名前付きメソッドの方が、0・null・最後の値のどれを返すか読み取れる |
+| memory safety の規則 | `preview` の言語版が要る |
+| `MemoryInfo`・`DiskInfo` 等の record 化 | 等価比較の意味が変わる。`sealed` だけを付ける |
+| `PrometheusTextParser` の `Span` 中心への書き直し | 性能の要求と計測が無い |
+| `PrometheusScraper` の読み取りの非同期化 | 読み取り中のスレッドとタイムアウトの効き方が変わる |
+| `DateTimeOffset.Now` の `TimeProvider` 化 | 表示時刻のためだけに、既存テストが使うコンストラクターが変わる |
+| ドライブ文字とフォント名の `OrderBy` の比較子指定 | フォント一覧の並び順が変わりうる |
+| Converter の `ConvertBack` の実装 | 一方向の束縛だけで呼ばれない |
+| 終了したプロセスのカウンターの掃除 | 率の計算に影響する動作変更なので、別の作業とする |
+
+出典: https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-15
+
 ## テスト方針
 
+- 画面のテストは、STA スレッドを 1 本持つコレクションフィクスチャ（`WpfFixture`）で実際のセクションを組み立て、束縛エラーが 0 件であることと表示文字列を確かめる。`App` は生成せず、`App.xaml` の資源だけを読み込む（生成すると実際の起動処理が走る）。`Application.Shutdown` は呼ばない（利用者のウィンドウ位置を上書きするため）。
 - テストは Microsoft.Testing.Platform で実行する。`global.json` の `test.runner` の指定が必要で、無いと `dotnet test` が失敗する。実行は `dotnet test --solution WindowsMetrics.slnx`。カバレッジは `--coverlet --coverlet-output-format cobertura` を足して取る。
 - `PublishConfigurationTests` の `InstallerProject_DoesNotAcceptWixEula` が、`.wixproj` に `AcceptEula` を書いていないことを固定する。`InstallerScript_BuildsTheMsiNonIncrementally` が、`Build-Installer.ps1` の `--no-incremental` の指定を固定する。
 - `PublishConfigurationTests` が、公開設定の各プロパティの値、素の `RuntimeIdentifier`・`SelfContained` が未設定であること、アイコンが `Content` でなく `EmbeddedResource`（`LogicalName` が `AppIconResource.ResourceName` と一致）であること、両プロジェクトの TFM が `net11.0-windows` であること、.NET に連動するパッケージ（`System.Management`・`Microsoft.Extensions.Hosting`・`Microsoft.Extensions.Http`）が 11.x であること、`global.json` が主版 11・`latestFeature`・`allowPrerelease=false` であることを固定する。

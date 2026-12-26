@@ -12,19 +12,13 @@ namespace WindowsMetrics.Services.Scraping;
 /// caller (<see cref="ScrapeHostedService"/>) to translate into provider health state; this type
 /// has no health-tracking responsibility of its own.
 /// </summary>
-public sealed class PrometheusScraper
+public sealed class PrometheusScraper(IHttpClientFactory httpClientFactory)
 {
     private const string HttpClientName = "scrape";
-    private readonly IHttpClientFactory _httpClientFactory;
-
-    public PrometheusScraper(IHttpClientFactory httpClientFactory)
-    {
-        _httpClientFactory = httpClientFactory;
-    }
 
     public async Task<List<FlatMetric>> ScrapeAsync(ScrapeTarget target, ulong timeNano, CancellationToken cancellationToken)
     {
-        using var client = _httpClientFactory.CreateClient(HttpClientName);
+        using var client = httpClientFactory.CreateClient(HttpClientName);
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(target.Timeout);
 

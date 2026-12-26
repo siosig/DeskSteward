@@ -2,16 +2,18 @@ using System.Drawing;
 using System.Windows;
 using System.Windows.Forms;
 
-namespace WindowsMetrics.Services;
+namespace WindowsMetrics.Views.Shell;
 
-public class TrayIconService : IDisposable
+public sealed class TrayIconService : IDisposable
 {
     private readonly NotifyIcon _notifyIcon;
     private readonly MainWindow _mainWindow;
+    private readonly Func<Task> _requestExit;
 
-    public TrayIconService(MainWindow mainWindow)
+    public TrayIconService(MainWindow mainWindow, Func<Task> requestExit)
     {
         _mainWindow = mainWindow;
+        _requestExit = requestExit;
 
         Icon icon;
         using (var iconStream = AppIconResource.OpenStream())
@@ -53,11 +55,8 @@ public class TrayIconService : IDisposable
         });
     }
 
-    private void OnExit()
-    {
-        System.Windows.Application.Current.Dispatcher.Invoke(() =>
-            System.Windows.Application.Current.Shutdown());
-    }
+    // 終了の処理はこのアイコンを破棄するので、メニューのイベントを抜けてから実行する。
+    private void OnExit() => System.Windows.Application.Current.Dispatcher.InvokeAsync(_requestExit);
 
     public void Dispose()
     {

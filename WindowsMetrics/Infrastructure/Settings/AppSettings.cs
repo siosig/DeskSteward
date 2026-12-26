@@ -1,28 +1,17 @@
 using Microsoft.Win32;
 using WindowsMetrics.Models;
+using WindowsMetrics.Services.Abstractions;
 using WindowsMetrics.Services.Scraping;
 
-namespace WindowsMetrics.Services;
+namespace WindowsMetrics.Infrastructure.Settings;
 
-public class AppSettings
+public sealed class AppSettings(string regPath = AppSettings.DefaultRegPath) : IUserSettings
 {
     public const string DefaultRegPath = @"Software\WindowsMetrics";
 
-    private readonly string _regPath;
-
-    public AppSettings() : this(DefaultRegPath)
-    {
-    }
-
-    /// <summary>Injectable for tests; production code should use the parameterless constructor.</summary>
-    public AppSettings(string regPath)
-    {
-        _regPath = regPath;
-    }
-
     public string FontFamilyName { get; set; } = "Cascadia Mono";
     public double FontSize { get; set; } = 11.0;
-    public bool IsCalendarExpanded { get; set; } = false;
+    public bool IsCalendarExpanded { get; set; }
 
     public int WindowsExporterIntervalMs { get; set; } = (int)ScrapeTarget.DefaultWindowsExporterInterval.TotalMilliseconds;
     public int LhmIntervalMs { get; set; } = (int)ScrapeTarget.DefaultLhmInterval.TotalMilliseconds;
@@ -39,7 +28,7 @@ public class AppSettings
     public void Load()
     {
         var warnings = new List<string>();
-        using var key = Registry.CurrentUser.OpenSubKey(_regPath);
+        using var key = Registry.CurrentUser.OpenSubKey(regPath);
         if (key == null)
         {
             LoadWarnings = warnings;
@@ -97,7 +86,7 @@ public class AppSettings
 
     public void Save()
     {
-        using var key = Registry.CurrentUser.CreateSubKey(_regPath);
+        using var key = Registry.CurrentUser.CreateSubKey(regPath);
         key.SetValue("FontFamilyName", FontFamilyName, RegistryValueKind.String);
         key.SetValue("FontSize",
             FontSize.ToString(System.Globalization.CultureInfo.InvariantCulture),

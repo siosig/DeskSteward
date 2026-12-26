@@ -1,5 +1,5 @@
 using System.IO;
-using WindowsMetrics.Services;
+using WindowsMetrics.Views.Shell;
 
 namespace WindowsMetrics.Tests;
 

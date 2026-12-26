@@ -11,8 +11,7 @@ namespace WindowsMetrics.Views.Controls;
 /// vertical axis -- no ticks, no legend, no library. A thin custom <see cref="FrameworkElement"/>
 /// is enough for what this app needs (a handful of 30-point lines redrawn only when new data
 /// arrives), and avoids pulling in a charting library's native dependencies purely to draw
-/// polylines the existing CPU sparkline already drew with a plain <c>Polyline</c>. See
-/// specs/005-ui-section-restructure/research.md R-04 for the alternatives considered.
+/// polylines the existing CPU sparkline already drew with a plain <c>Polyline</c>.
 ///
 /// There is no internal timer: rendering only happens in response to a dependency property
 /// change (typically <see cref="Revision"/>, bumped by the view model each time

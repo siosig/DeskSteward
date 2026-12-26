@@ -3,7 +3,7 @@ using WindowsMetrics.Models.Display;
 
 namespace WindowsMetrics.Services;
 
-public class MetricsChannel
+public sealed class MetricsChannel
 {
     private readonly Channel<MetricsSnapshot> _channel =
         Channel.CreateUnbounded<MetricsSnapshot>(new UnboundedChannelOptions { SingleReader = true });

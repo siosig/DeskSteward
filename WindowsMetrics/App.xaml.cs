@@ -1,128 +1,117 @@
-using System.IO;
-using System.Net.Http;
-using System.Threading;
+using System.Diagnostics.CodeAnalysis;
 using System.Windows;
-using System.Windows.Media;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Serilog;
-using Serilog.Events;
-using WindowsMetrics.Models;
+using WindowsMetrics.Composition;
+using WindowsMetrics.Infrastructure.Settings;
 using WindowsMetrics.Services;
-using WindowsMetrics.Services.Scraping;
+using WindowsMetrics.Services.Abstractions;
 using WindowsMetrics.ViewModels;
+using WindowsMetrics.Views.Shell;
 
 namespace WindowsMetrics;
 
+[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable",
+    Justification = "Application の寿命はプロセスと同じで、所有する資源は終了の処理で破棄する。")]
 public partial class App : Application
 {
+    private const string InstanceName = "WindowsMetrics_SingleInstance";
+    private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(5);
+
+    private SingleInstanceGuard? _instanceGuard;
     private IHost? _host;
-    private Mutex? _mutex;
+    private MainWindow? _mainWindow;
     private TrayIconService? _trayIcon;
+    private bool _exitRequested;
 
     private async void Application_Startup(object sender, StartupEventArgs e)
     {
-        bool isNew;
-        try
+        _instanceGuard = SingleInstanceGuard.TryAcquire(InstanceName);
+        if (_instanceGuard is null)
         {
-            _mutex = new Mutex(true, "WindowsMetrics_SingleInstance", out isNew);
-        }
-        catch (AbandonedMutexException)
-        {
-            // The previous instance crashed without releasing the mutex, but ownership
-            // still transfers to us in that case.
-            isNew = true;
-        }
-        if (!isNew)
-        {
-            _mutex?.Dispose();
             Shutdown();
             return;
         }
 
-        ConfigureSerilog();
+        _host = BuildHost();
+        ApplySettings(_host.Services);
+        await _host.StartAsync();
+
+        _mainWindow = _host.Services.GetRequiredService<MainWindow>();
+        _host.Services.GetRequiredService<SnapshotPump>()
+            .Start(_host.Services.GetRequiredService<MainViewModel>().Apply);
+        _trayIcon = new TrayIconService(_mainWindow, RequestExitAsync);
+        _mainWindow.Show();
+    }
+
+    private IHost BuildHost()
+    {
+        Log.Logger = LoggingSetup.CreateLogger();
 
         var builder = Host.CreateApplicationBuilder();
         builder.Logging.ClearProviders();
         builder.Logging.AddSerilog(dispose: true);
+        builder.Services.AddWindowsMetrics(this);
+        return builder.Build();
+    }
 
-        builder.Services.AddSingleton(Dispatcher);
-        builder.Services.AddSingleton<AppSettings>();
-        builder.Services.AddSingleton<MetricsChannel>();
-        builder.Services.AddSingleton<MetricsParser>();
-        builder.Services.AddSingleton<MainViewModel>();
-        builder.Services.AddSingleton<MainWindow>();
-
-        builder.Services
-            .AddHttpClient("scrape")
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-            {
-                UseProxy = false, // targets are always loopback; no proxy resolution needed.
-                PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-            });
-        builder.Services.AddSingleton<PrometheusScraper>();
-        builder.Services.AddSingleton<IReadOnlyList<ScrapeTarget>>(sp =>
-            sp.GetRequiredService<AppSettings>().CreateScrapeTargets());
-        builder.Services.AddHostedService<ScrapeHostedService>();
-
-        _host = builder.Build();
-
-        var settings = _host.Services.GetRequiredService<AppSettings>();
+    private static void ApplySettings(IServiceProvider services)
+    {
+        var settings = services.GetRequiredService<AppSettings>();
         settings.Load();
         foreach (var warning in settings.LoadWarnings)
             Log.Warning("AppSettings: {Warning}", warning);
-        Resources["AppFontFamily"] = new FontFamily(settings.FontFamilyName);
-        Resources["AppFontSize"] = settings.FontSize;
-        Resources["AppFontSizeSmall"] = Math.Max(6.0, settings.FontSize - 2);
-
-        await _host.StartAsync();
-
-        var mainWindow = _host.Services.GetRequiredService<MainWindow>();
-        _trayIcon = new TrayIconService(mainWindow);
-        mainWindow.Show();
+        services.GetRequiredService<IAppFontService>().Apply(settings.FontFamilyName, settings.FontSize);
     }
 
-    private static void ConfigureSerilog()
+    // Application.Exit は await の続きを実行しないので、後始末を待つ処理は Shutdown() の前に行う。
+    private async Task RequestExitAsync()
     {
-        var logDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "WindowsMetrics", "logs");
+        if (_exitRequested) return;
+        _exitRequested = true;
 
-        Log.Logger = new LoggerConfiguration()
-            .MinimumLevel.Information()
-            .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
-            .MinimumLevel.Override("System", LogEventLevel.Warning)
-            .WriteTo.File(
-                Path.Combine(logDirectory, "windowsmetrics-.log"),
-                rollingInterval: RollingInterval.Day,
-                fileSizeLimitBytes: 1_048_576,
-                rollOnFileSizeLimit: true,
-                retainedFileCountLimit: 5)
-            .CreateLogger();
+        DisposeTrayIcon();
+        _mainWindow?.Hide();
+        try
+        {
+            await StopHostAsync();
+        }
+        finally
+        {
+            Shutdown();
+        }
     }
 
-    private async void Application_Exit(object sender, ExitEventArgs e)
+    private async Task StopHostAsync()
+    {
+        using var host = _host;
+        _host = null;
+        if (host is null) return;
+
+        try
+        {
+            await host.StopAsync(StopTimeout);
+        }
+        catch (Exception ex)
+        {
+            // Since .NET 11, StopAsync rethrows a BackgroundService's ExecuteAsync failure.
+            // The failure was already logged by the host when it happened; keep shutting down.
+            Log.Warning(ex, "Host stop reported a background service failure");
+        }
+    }
+
+    private void DisposeTrayIcon()
     {
         _trayIcon?.Dispose();
-        using (_host)
-        {
-            if (_host != null)
-            {
-                try
-                {
-                    await _host.StopAsync(TimeSpan.FromSeconds(5));
-                }
-                catch (Exception ex)
-                {
-                    // Since .NET 11, StopAsync rethrows a BackgroundService's ExecuteAsync failure.
-                    // The failure was already logged by the host when it happened; keep shutting down.
-                    Log.Warning(ex, "Host stop reported a background service failure");
-                }
-            }
-        }
-        _mutex?.ReleaseMutex();
-        _mutex?.Dispose();
-        await Log.CloseAndFlushAsync();
+        _trayIcon = null;
+    }
+
+    private void Application_Exit(object sender, ExitEventArgs e)
+    {
+        DisposeTrayIcon();
+        _instanceGuard?.Dispose();
+        Log.CloseAndFlush();
     }
 }

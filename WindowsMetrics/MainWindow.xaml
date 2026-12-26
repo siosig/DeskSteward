@@ -12,6 +12,7 @@
         ShowInTaskbar="False">
     <Window.Resources>
         <conv:ConnectionStateToBrushConverter x:Key="ConnState"/>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
     </Window.Resources>
     <Border Background="#E6101010" CornerRadius="10"
             BorderBrush="#20FFFFFF" BorderThickness="1">
@@ -26,18 +27,20 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
-                        <Ellipse Width="8" Height="8" ToolTip="{Binding ConnectionTooltip}"
-                                 Fill="{Binding ConnectionState, Converter={StaticResource ConnState}}"/>
+                        <Ellipse Width="8" Height="8" ToolTip="{Binding Connection.Tooltip}"
+                                 Fill="{Binding Connection.State, Converter={StaticResource ConnState}}"/>
                         <TextBlock Text="WindowsMetrics" Foreground="#80FFFFFF"
                                    FontFamily="Segoe UI Variable Text" FontSize="11"
                                    VerticalAlignment="Center" Margin="6,0,0,0"/>
                     </StackPanel>
-                    <TextBlock x:Name="DesktopNameText" Grid.Column="1" Visibility="Collapsed"
+                    <TextBlock x:Name="DesktopNameText" Grid.Column="1"
+                               Text="{Binding Desktop.Name}" ToolTip="{Binding Desktop.Name}"
+                               Visibility="{Binding Desktop.HasName, Converter={StaticResource BoolToVisibility}}"
                                Foreground="#E0FFFFFF" FontSize="11" FontWeight="SemiBold"
                                VerticalAlignment="Center" Margin="8,0,4,0"
                                TextTrimming="CharacterEllipsis"/>
                     <StackPanel Grid.Column="2" Orientation="Horizontal">
-                        <Button x:Name="SettingsBtn" Content="⚙" Click="SettingsBtn_Click"
+                        <Button x:Name="SettingsBtn" Content="⚙" Command="{Binding Settings.TogglePanelCommand}"
                                 Width="28" Height="28" Foreground="#60FFFFFF" FontSize="12" Cursor="Hand">
                             <Button.Style>
                                 <Style TargetType="Button">
@@ -90,7 +93,8 @@
             <!-- Sections -->
             <StackPanel Margin="0,2,0,6">
                 <!-- Settings panel -->
-                <Border x:Name="SettingsPanel" Visibility="Collapsed"
+                <Border x:Name="SettingsPanel"
+                        Visibility="{Binding Settings.IsPanelVisible, Converter={StaticResource BoolToVisibility}}"
                         CornerRadius="8" Background="#10FFFFFF" Margin="6,3" Padding="10,8"
                         BorderBrush="#12FFFFFF" BorderThickness="1">
                     <StackPanel>
@@ -102,7 +106,8 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="Font" Foreground="#80FFFFFF" VerticalAlignment="Center"/>
                             <ComboBox x:Name="FontFamilyCb" Grid.Column="1"
-                                      SelectionChanged="FontFamilyCb_SelectionChanged"
+                                      ItemsSource="{Binding Settings.FontFamilies}"
+                                      SelectedItem="{Binding Settings.SelectedFontFamily}"
                                       Background="#2A2A2A" Foreground="#E0E0E0" BorderBrush="#505050">
                                 <ComboBox.ItemContainerStyle>
                                     <Style TargetType="ComboBoxItem">
@@ -125,7 +130,8 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="Size" Foreground="#80FFFFFF" VerticalAlignment="Center"/>
                             <ComboBox x:Name="FontSizeCb" Grid.Column="1"
-                                      SelectionChanged="FontSizeCb_SelectionChanged"
+                                      ItemsSource="{Binding Settings.FontSizes}"
+                                      SelectedItem="{Binding Settings.SelectedFontSize}"
                                       Background="#2A2A2A" Foreground="#E0E0E0" BorderBrush="#505050">
                                 <ComboBox.ItemContainerStyle>
                                     <Style TargetType="ComboBoxItem">
@@ -149,23 +155,24 @@
                     <StackPanel>
                         <Grid MouseLeftButtonDown="CalendarHeader_Toggle" Cursor="Hand" Margin="10,6">
                             <TextBlock Text="📅 Date &amp; time" Foreground="#A0FFFFFF"/>
-                            <TextBlock x:Name="CalendarToggle" Text="▶"
+                            <TextBlock x:Name="CalendarToggle" Text="{Binding Calendar.ToggleGlyph}"
                                        HorizontalAlignment="Right" Foreground="#60FFFFFF"/>
                         </Grid>
-                        <StackPanel x:Name="CalendarContent" Visibility="Collapsed">
+                        <StackPanel x:Name="CalendarContent"
+                                    Visibility="{Binding Calendar.IsExpanded, Converter={StaticResource BoolToVisibility}}">
                             <sec:DateTimeSection x:Name="DtSection"/>
                             <sec:CalendarSection/>
                         </StackPanel>
                     </StackPanel>
                 </Border>
-                <sec:MemorySection x:Name="MemSection"/>
-                <sec:ProcessMemorySection/>
-                <sec:CpuSection/>
-                <sec:GpuSection/>
-                <sec:TemperatureSection/>
-                <sec:DiskSection/>
-                <sec:NetworkTotalSection x:Name="NetSec"/>
-                <sec:NetworkProcessSection/>
+                <sec:MemorySection DataContext="{Binding Memory}"/>
+                <sec:ProcessMemorySection DataContext="{Binding Memory}"/>
+                <sec:CpuSection DataContext="{Binding Cpu}"/>
+                <sec:GpuSection DataContext="{Binding Gpu}"/>
+                <sec:TemperatureSection DataContext="{Binding Temperature}"/>
+                <sec:DiskSection DataContext="{Binding Disk}"/>
+                <sec:NetworkTotalSection DataContext="{Binding Network}"/>
+                <sec:NetworkProcessSection DataContext="{Binding Network}"/>
             </StackPanel>
         </StackPanel>
     </Border>

@@ -6,6 +6,7 @@ using WindowsMetrics.Models;
 using WindowsMetrics.Models.Display;
 using WindowsMetrics.Services;
 using WindowsMetrics.Services.Scraping;
+using WindowsMetrics.Tests.Support;
 
 namespace WindowsMetrics.Tests.Scraping;
 
@@ -43,7 +44,7 @@ public class ScrapeHostedServiceTests
         mockHttp.When(LhmUrl).Respond("text/plain", "lhm_memory_temperature_celsius{hardwareId=\"/memory/dimm/0\"} 40\n");
 
         var channel = new MetricsChannel();
-        var service = new ScrapeHostedService(Targets(), BuildScraper(mockHttp), new MetricsParser(), channel,
+        var service = new ScrapeHostedService(Targets(), BuildScraper(mockHttp), new MetricsParser(new StubDriveModelProvider()), channel,
             NullLogger<ScrapeHostedService>.Instance);
 
         await service.StartAsync(CancellationToken.None);
@@ -77,7 +78,7 @@ public class ScrapeHostedServiceTests
         mockHttp.When(LhmUrl).Respond("text/plain", "lhm_memory_temperature_celsius{hardwareId=\"/memory/dimm/0\"} 40\n");
 
         var channel = new MetricsChannel();
-        var service = new ScrapeHostedService(Targets(), BuildScraper(mockHttp), new MetricsParser(), channel,
+        var service = new ScrapeHostedService(Targets(), BuildScraper(mockHttp), new MetricsParser(new StubDriveModelProvider()), channel,
             NullLogger<ScrapeHostedService>.Instance);
 
         await service.StartAsync(CancellationToken.None);
@@ -129,7 +130,7 @@ public class ScrapeHostedServiceTests
         };
 
         var channel = new MetricsChannel();
-        var service = new ScrapeHostedService(targets, BuildScraper(mockHttp), new MetricsParser(), channel,
+        var service = new ScrapeHostedService(targets, BuildScraper(mockHttp), new MetricsParser(new StubDriveModelProvider()), channel,
             NullLogger<ScrapeHostedService>.Instance);
 
         await service.StartAsync(CancellationToken.None);
@@ -166,7 +167,7 @@ public class ScrapeHostedServiceTests
         mockHttp.When(LhmUrl).Respond("text/plain", "lhm_memory_temperature_celsius{hardwareId=\"/memory/dimm/0\"} 40\n");
 
         var channel = new MetricsChannel();
-        var service = new ScrapeHostedService(Targets(), BuildScraper(mockHttp), new MetricsParser(), channel,
+        var service = new ScrapeHostedService(Targets(), BuildScraper(mockHttp), new MetricsParser(new StubDriveModelProvider()), channel,
             NullLogger<ScrapeHostedService>.Instance);
 
         await service.StartAsync(CancellationToken.None);
@@ -213,7 +214,7 @@ public class ScrapeHostedServiceTests
         mockHttp.When(LhmUrl).Respond("text/plain", "lhm_memory_temperature_celsius{hardwareId=\"/memory/dimm/0\"} 40\n");
 
         var channel = new MetricsChannel();
-        var service = new ScrapeHostedService(Targets(), BuildScraper(mockHttp), new MetricsParser(), channel,
+        var service = new ScrapeHostedService(Targets(), BuildScraper(mockHttp), new MetricsParser(new StubDriveModelProvider()), channel,
             NullLogger<ScrapeHostedService>.Instance);
 
         await service.StartAsync(CancellationToken.None);
@@ -250,7 +251,7 @@ public class ScrapeHostedServiceTests
         mockHttp.When(LhmUrl).Respond("text/plain", "lhm_memory_temperature_celsius{hardwareId=\"/memory/dimm/0\"} 40\n");
 
         var channel = new MetricsChannel();
-        var service = new ScrapeHostedService(Targets(), BuildScraper(mockHttp), new MetricsParser(), channel,
+        var service = new ScrapeHostedService(Targets(), BuildScraper(mockHttp), new MetricsParser(new StubDriveModelProvider()), channel,
             NullLogger<ScrapeHostedService>.Instance);
 
         await service.StartAsync(CancellationToken.None);
@@ -280,7 +281,7 @@ public class ScrapeHostedServiceTests
         mockHttp.When(LhmUrl).Respond("text/plain", "lhm_memory_temperature_celsius{hardwareId=\"/memory/dimm/0\"} 40\n");
 
         var channel = new MetricsChannel();
-        var service = new ScrapeHostedService(Targets(), BuildScraper(mockHttp), new MetricsParser(), channel,
+        var service = new ScrapeHostedService(Targets(), BuildScraper(mockHttp), new MetricsParser(new StubDriveModelProvider()), channel,
             NullLogger<ScrapeHostedService>.Instance);
 
         await service.StartAsync(CancellationToken.None);
@@ -310,7 +311,7 @@ public class ScrapeHostedServiceTests
         mockHttp.When(LhmUrl).Respond("text/plain", "lhm_memory_temperature_celsius{hardwareId=\"/memory/dimm/0\"} 40\n");
 
         var channel = new MetricsChannel();
-        var service = new ScrapeHostedService(Targets(), BuildScraper(mockHttp), new MetricsParser(), channel,
+        var service = new ScrapeHostedService(Targets(), BuildScraper(mockHttp), new MetricsParser(new StubDriveModelProvider()), channel,
             NullLogger<ScrapeHostedService>.Instance);
 
         await service.StartAsync(CancellationToken.None);

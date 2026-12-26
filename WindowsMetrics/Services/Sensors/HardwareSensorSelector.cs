@@ -8,7 +8,7 @@ namespace WindowsMetrics.Services.Sensors;
 /// Pure functions that pick temperature readings (and, for the Mother card, a fan speed) out of
 /// a LibreHardwareMonitor (LHM) scrape batch, by trying short lists of known sensor names in
 /// priority order. Stateless and UI-independent so the selection rules can be unit tested
-/// directly against specs/005-ui-section-restructure/contracts/hardware-temperature-metrics.md.
+/// directly.
 /// </summary>
 public static partial class HardwareSensorSelector
 {
@@ -170,7 +170,7 @@ public static partial class HardwareSensorSelector
         return null;
     }
 
-    private static (double? Min, double? Max, double? Avg) Aggregate(IReadOnlyList<double> values) =>
+    private static (double? Min, double? Max, double? Avg) Aggregate(List<double> values) =>
         values.Count > 0 ? (values.Min(), values.Max(), values.Average()) : (null, null, null);
 
     private static bool SensorNameMatches(FlatMetric f, string expected) =>

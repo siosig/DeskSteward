@@ -1,8 +1,7 @@
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 
-namespace WindowsMetrics.Services;
+namespace WindowsMetrics.Views.Shell;
 
 public static class MicaHelper
 {
@@ -21,9 +20,6 @@ public static class MicaHelper
         DWMSBT_TABBEDWINDOW = 4, // Mica Alt
     }
 
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
-
     public static void Apply(Window window)
     {
         var hwnd = new WindowInteropHelper(window).Handle;
@@ -31,10 +27,10 @@ public static class MicaHelper
 
         // Enable dark mode
         int dark = 1;
-        DwmSetWindowAttribute(hwnd, (int)DWMWINDOWATTRIBUTE.DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
+        NativeMethods.DwmSetWindowAttribute(hwnd, (int)DWMWINDOWATTRIBUTE.DWMWA_USE_IMMERSIVE_DARK_MODE, in dark, sizeof(int));
 
         // Apply Mica backdrop
         int mica = (int)DWM_SYSTEMBACKDROP_TYPE.DWMSBT_MAINWINDOW;
-        DwmSetWindowAttribute(hwnd, (int)DWMWINDOWATTRIBUTE.DWMWA_SYSTEMBACKDROP_TYPE, ref mica, sizeof(int));
+        NativeMethods.DwmSetWindowAttribute(hwnd, (int)DWMWINDOWATTRIBUTE.DWMWA_SYSTEMBACKDROP_TYPE, in mica, sizeof(int));
     }
 }

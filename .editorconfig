@@ -1,0 +1,33 @@
+root = true
+
+[*.cs]
+indent_style = space
+indent_size = 4
+
+# 書き方
+csharp_style_namespace_declarations = file_scoped
+dotnet_diagnostic.IDE0028.severity = warning
+dotnet_diagnostic.IDE0032.severity = warning
+dotnet_diagnostic.IDE0066.severity = warning
+dotnet_diagnostic.IDE0090.severity = warning
+dotnet_diagnostic.IDE0161.severity = warning
+dotnet_diagnostic.IDE0290.severity = warning
+dotnet_diagnostic.IDE0300.severity = warning
+dotnet_diagnostic.IDE0301.severity = warning
+dotnet_diagnostic.IDE0330.severity = warning
+dotnet_diagnostic.IDE0410.severity = warning
+
+# 不要なコード
+dotnet_diagnostic.IDE0044.severity = warning
+dotnet_diagnostic.IDE0051.severity = warning
+dotnet_diagnostic.IDE0052.severity = warning
+dotnet_diagnostic.IDE0059.severity = warning
+dotnet_diagnostic.IDE0060.severity = warning
+
+# ソース生成
+dotnet_diagnostic.SYSLIB1045.severity = warning
+dotnet_diagnostic.SYSLIB1054.severity = warning
+
+# テスト名は「対象_条件_結果」を保つ
+[WindowsMetrics.Tests/**.cs]
+dotnet_diagnostic.CA1707.severity = none

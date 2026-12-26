@@ -10,15 +10,15 @@
         <StackPanel>
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="Net:" Foreground="#C5FFFFFF"/>
-                <TextBlock Text="{Binding NetInterface}"
+                <TextBlock Text="{Binding InterfaceName}"
                            Foreground="#C5FFFFFF" Margin="4,0,0,0"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,2">
                 <TextBlock Text="↓ " Foreground="#60CDFF"/>
-                <TextBlock Text="{Binding NetRecv, Converter={StaticResource BytesConv}, FallbackValue=0.00}"
+                <TextBlock Text="{Binding RecvBytesPerSec, Converter={StaticResource BytesConv}, FallbackValue=0.00}"
                            Foreground="White"/>
                 <TextBlock Text="  ↑ " Foreground="#FF6060"/>
-                <TextBlock Text="{Binding NetSend, Converter={StaticResource BytesConv}, FallbackValue=0.00}"
+                <TextBlock Text="{Binding SendBytesPerSec, Converter={StaticResource BytesConv}, FallbackValue=0.00}"
                            Foreground="#FF9090"/>
             </StackPanel>
             <Canvas x:Name="NetCanvas" Height="30" Margin="0,2,0,0">

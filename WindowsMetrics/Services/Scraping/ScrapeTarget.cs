@@ -4,7 +4,7 @@ namespace WindowsMetrics.Services.Scraping;
 
 /// <summary>
 /// Where and how often to scrape one metrics provider. Instances are normally built
-/// from <see cref="AppSettings.CreateScrapeTargets"/>, which applies the clamping and
+/// from the settings class, which applies the clamping and
 /// fallback rules documented here.
 /// </summary>
 public sealed class ScrapeTarget

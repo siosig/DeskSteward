@@ -17,33 +17,19 @@ namespace WindowsMetrics.Services.Scraping;
 /// Calls into the shared <see cref="MetricsParser"/> are serialized with a lock because two
 /// providers' loops run concurrently against the same parser instance.
 /// </summary>
-public sealed class ScrapeHostedService : BackgroundService
+public sealed partial class ScrapeHostedService(
+    IReadOnlyList<ScrapeTarget> targets,
+    PrometheusScraper scraper,
+    MetricsParser parser,
+    MetricsChannel channel,
+    ILogger<ScrapeHostedService> logger) : BackgroundService
 {
-    private readonly IReadOnlyList<ScrapeTarget> _targets;
-    private readonly PrometheusScraper _scraper;
-    private readonly MetricsParser _parser;
-    private readonly MetricsChannel _channel;
-    private readonly ILogger<ScrapeHostedService> _logger;
     private readonly Lock _lock = new();
-    private readonly Dictionary<MetricsProvider, ProviderHealth> _health;
-
-    public ScrapeHostedService(
-        IReadOnlyList<ScrapeTarget> targets,
-        PrometheusScraper scraper,
-        MetricsParser parser,
-        MetricsChannel channel,
-        ILogger<ScrapeHostedService> logger)
-    {
-        _targets = targets;
-        _scraper = scraper;
-        _parser = parser;
-        _channel = channel;
-        _logger = logger;
-        _health = targets.ToDictionary(t => t.Provider, t => ProviderHealth.CreateInitial(t.Provider));
-    }
+    private readonly Dictionary<MetricsProvider, ProviderHealth> _health =
+        targets.ToDictionary(t => t.Provider, t => ProviderHealth.CreateInitial(t.Provider));
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
-        Task.WhenAll(_targets.Select(target => RunLoopAsync(target, stoppingToken)));
+        Task.WhenAll(targets.Select(target => RunLoopAsync(target, stoppingToken)));
 
     private async Task RunLoopAsync(ScrapeTarget target, CancellationToken stoppingToken)
     {
@@ -64,7 +50,7 @@ public sealed class ScrapeHostedService : BackgroundService
 
         try
         {
-            flat = await _scraper.ScrapeAsync(target, timeNano, stoppingToken).ConfigureAwait(false);
+            flat = await scraper.ScrapeAsync(target, timeNano, stoppingToken).ConfigureAwait(false);
             if (flat.Count == 0)
                 failure = new InvalidOperationException(
                     $"Scrape of {target.Provider} at {target.Url} returned no samples matching the required metric prefixes.");
@@ -84,7 +70,7 @@ public sealed class ScrapeHostedService : BackgroundService
 
         try
         {
-            await _channel.Writer.WriteAsync(snapshot, stoppingToken).ConfigureAwait(false);
+            await channel.Writer.WriteAsync(snapshot, stoppingToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -104,11 +90,11 @@ public sealed class ScrapeHostedService : BackgroundService
             _health[provider] = updated;
 
             if (previous.IsOnline && !updated.IsOnline)
-                _logger.LogWarning("{Provider} went offline: {Error}", provider, updated.LastError);
+                LogWentOffline(logger, provider, updated.LastError);
             else if (!previous.IsOnline && updated.IsOnline)
-                _logger.LogInformation("{Provider} back online", provider);
+                LogBackOnline(logger, provider);
 
-            var snapshot = _parser.Parse(flat);
+            var snapshot = parser.Parse(flat);
             return snapshot with
             {
                 ProviderStates = new Dictionary<MetricsProvider, ProviderHealth>(_health),
@@ -116,6 +102,12 @@ public sealed class ScrapeHostedService : BackgroundService
             };
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Provider} went offline: {Error}")]
+    private static partial void LogWentOffline(ILogger logger, MetricsProvider provider, string? error);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Provider} back online")]
+    private static partial void LogBackOnline(ILogger logger, MetricsProvider provider);
 
     private static string Truncate(string message) => message.Length <= 80 ? message : message[..80];
 

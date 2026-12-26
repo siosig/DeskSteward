@@ -11,19 +11,19 @@
         <StackPanel>
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="CPU:" Foreground="#C5FFFFFF"/>
-                <TextBlock Text="{Binding CpuTemp, StringFormat={}{0:0.0}°C, TargetNullValue=--}" Foreground="White" Margin="4,0,0,0"/>
-                <TextBlock Text="{Binding CpuTotal, StringFormat={}  {0:0.0}%}" Foreground="White"/>
+                <TextBlock Text="{Binding TemperatureCelsius, StringFormat={}{0:0.0}°C, TargetNullValue=--}" Foreground="White" Margin="4,0,0,0"/>
+                <TextBlock Text="{Binding TotalUsagePercent, StringFormat={}  {0:0.0}%}" Foreground="White"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
                 <TextBlock Text="min " Foreground="#80FFFFFF"/>
-                <TextBlock Text="{Binding CpuMinTempC, StringFormat={}{0:0}°C, TargetNullValue=--}"
-                           Foreground="{Binding CpuMinTempC, Converter={StaticResource TempColor}}"/>
+                <TextBlock Text="{Binding MinTempC, StringFormat={}{0:0}°C, TargetNullValue=--}"
+                           Foreground="{Binding MinTempC, Converter={StaticResource TempColor}}"/>
                 <TextBlock Text="  max " Foreground="#80FFFFFF"/>
-                <TextBlock Text="{Binding CpuMaxTempC, StringFormat={}{0:0}°C, TargetNullValue=--}"
-                           Foreground="{Binding CpuMaxTempC, Converter={StaticResource TempColor}}"/>
+                <TextBlock Text="{Binding MaxTempC, StringFormat={}{0:0}°C, TargetNullValue=--}"
+                           Foreground="{Binding MaxTempC, Converter={StaticResource TempColor}}"/>
                 <TextBlock Text="  avg " Foreground="#80FFFFFF"/>
-                <TextBlock Text="{Binding CpuAvgTempC, StringFormat={}{0:0}°C, TargetNullValue=--}"
-                           Foreground="{Binding CpuAvgTempC, Converter={StaticResource TempColor}}"/>
+                <TextBlock Text="{Binding AvgTempC, StringFormat={}{0:0}°C, TargetNullValue=--}"
+                           Foreground="{Binding AvgTempC, Converter={StaticResource TempColor}}"/>
             </StackPanel>
             <Grid Margin="0,2">
                 <Grid.ColumnDefinitions>
@@ -35,33 +35,33 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Orientation="Horizontal">
                     <TextBlock Text="C1 " Foreground="#C5FFFFFF" FontSize="{DynamicResource AppFontSizeSmall}"/>
-                    <TextBlock Text="{Binding CpuC1, StringFormat={}{0:0}%, FallbackValue=0%}" Foreground="White" FontSize="{DynamicResource AppFontSizeSmall}"/>
+                    <TextBlock Text="{Binding C1Percent, StringFormat={}{0:0}%, FallbackValue=0%}" Foreground="White" FontSize="{DynamicResource AppFontSizeSmall}"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                     <TextBlock Text="C2 " Foreground="#C5FFFFFF" FontSize="{DynamicResource AppFontSizeSmall}"/>
-                    <TextBlock Text="{Binding CpuC2, StringFormat={}{0:0}%, FallbackValue=0%}" Foreground="White" FontSize="{DynamicResource AppFontSizeSmall}"/>
+                    <TextBlock Text="{Binding C2Percent, StringFormat={}{0:0}%, FallbackValue=0%}" Foreground="White" FontSize="{DynamicResource AppFontSizeSmall}"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
                     <TextBlock Text="C3 " Foreground="#C5FFFFFF" FontSize="{DynamicResource AppFontSizeSmall}"/>
-                    <TextBlock Text="{Binding CpuC3, StringFormat={}{0:0}%, FallbackValue=0%}" Foreground="White" FontSize="{DynamicResource AppFontSizeSmall}"/>
+                    <TextBlock Text="{Binding C3Percent, StringFormat={}{0:0}%, FallbackValue=0%}" Foreground="White" FontSize="{DynamicResource AppFontSizeSmall}"/>
                 </StackPanel>
                 <StackPanel Grid.Column="3" Orientation="Horizontal">
                     <TextBlock Text="DPC " Foreground="#C5FFFFFF" FontSize="{DynamicResource AppFontSizeSmall}"/>
-                    <TextBlock Text="{Binding CpuDpc, StringFormat={}{0:0}%, FallbackValue=0%}" Foreground="White" FontSize="{DynamicResource AppFontSizeSmall}"/>
+                    <TextBlock Text="{Binding DpcPercent, StringFormat={}{0:0}%, FallbackValue=0%}" Foreground="White" FontSize="{DynamicResource AppFontSizeSmall}"/>
                 </StackPanel>
                 <StackPanel Grid.Column="4" Orientation="Horizontal">
                     <TextBlock Text="Int " Foreground="#C5FFFFFF" FontSize="{DynamicResource AppFontSizeSmall}"/>
-                    <TextBlock Text="{Binding CpuIntr, StringFormat={}{0:0}%, FallbackValue=0%}" Foreground="White" FontSize="{DynamicResource AppFontSizeSmall}"/>
+                    <TextBlock Text="{Binding InterruptPercent, StringFormat={}{0:0}%, FallbackValue=0%}" Foreground="White" FontSize="{DynamicResource AppFontSizeSmall}"/>
                 </StackPanel>
             </Grid>
             <ctl:TrendGraph Height="24" Margin="0,2,0,0"
-                            Revision="{Binding UsageTrendRevision}"
+                            Revision="{Binding TrendRevision}"
                             AutomationProperties.Name="CPU usage trend">
                 <ctl:TrendGraph.Lines>
-                    <ctl:TrendLine Buffer="{Binding Trends.CpuUsage}" Stroke="{StaticResource UsageTrendBrush}"/>
+                    <ctl:TrendLine Buffer="{Binding UsageTrend}" Stroke="{StaticResource UsageTrendBrush}"/>
                 </ctl:TrendGraph.Lines>
             </ctl:TrendGraph>
-            <ItemsControl ItemsSource="{Binding TopCpuProc}" Margin="0,2,0,0">
+            <ItemsControl ItemsSource="{Binding TopProcesses}" Margin="0,2,0,0">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Grid Margin="0,1">

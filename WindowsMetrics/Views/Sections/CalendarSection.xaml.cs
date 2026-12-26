@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -72,7 +73,7 @@ public partial class CalendarSection : UserControl
 
     private void RebuildCalendar()
     {
-        MonthLabel.Text = _displayMonth.ToString("yyyy / MM");
+        MonthLabel.Text = _displayMonth.ToString("yyyy / MM", CultureInfo.CurrentCulture);
 
         var grid = DaysGrid;
         grid.Children.Clear();
@@ -112,7 +113,7 @@ public partial class CalendarSection : UserControl
 
         var tb = new TextBlock
         {
-            Text = day.ToString(),
+            Text = day.ToString(CultureInfo.CurrentCulture),
             FontFamily = new FontFamily("Cascadia Mono"),
             FontSize = 10,
             TextAlignment = TextAlignment.Center,

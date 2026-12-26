@@ -11,28 +11,28 @@
         <StackPanel>
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="GPU:" Foreground="#C5FFFFFF"/>
-                <TextBlock Text="{Binding GpuTemp, StringFormat={}{0:0.0}°C, TargetNullValue=--}" Foreground="White" Margin="4,0,0,0"/>
-                <TextBlock Text="{Binding GpuOverall, StringFormat={}  {0:0.00}%}" Foreground="White"/>
+                <TextBlock Text="{Binding TemperatureCelsius, StringFormat={}{0:0.0}°C, TargetNullValue=--}" Foreground="White" Margin="4,0,0,0"/>
+                <TextBlock Text="{Binding OverallPercent, StringFormat={}  {0:0.00}%}" Foreground="White"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
                 <TextBlock Text="min " Foreground="#80FFFFFF"/>
-                <TextBlock Text="{Binding GpuMinTempC, StringFormat={}{0:0}°C, TargetNullValue=--}"
-                           Foreground="{Binding GpuMinTempC, Converter={StaticResource TempColor}}"/>
+                <TextBlock Text="{Binding MinTempC, StringFormat={}{0:0}°C, TargetNullValue=--}"
+                           Foreground="{Binding MinTempC, Converter={StaticResource TempColor}}"/>
                 <TextBlock Text="  max " Foreground="#80FFFFFF"/>
-                <TextBlock Text="{Binding GpuMaxTempC, StringFormat={}{0:0}°C, TargetNullValue=--}"
-                           Foreground="{Binding GpuMaxTempC, Converter={StaticResource TempColor}}"/>
+                <TextBlock Text="{Binding MaxTempC, StringFormat={}{0:0}°C, TargetNullValue=--}"
+                           Foreground="{Binding MaxTempC, Converter={StaticResource TempColor}}"/>
                 <TextBlock Text="  avg " Foreground="#80FFFFFF"/>
-                <TextBlock Text="{Binding GpuAvgTempC, StringFormat={}{0:0}°C, TargetNullValue=--}"
-                           Foreground="{Binding GpuAvgTempC, Converter={StaticResource TempColor}}"/>
+                <TextBlock Text="{Binding AvgTempC, StringFormat={}{0:0}°C, TargetNullValue=--}"
+                           Foreground="{Binding AvgTempC, Converter={StaticResource TempColor}}"/>
             </StackPanel>
             <ctl:TrendGraph Height="24" Margin="0,2,0,0"
-                            Revision="{Binding UsageTrendRevision}"
+                            Revision="{Binding TrendRevision}"
                             AutomationProperties.Name="GPU usage trend">
                 <ctl:TrendGraph.Lines>
-                    <ctl:TrendLine Buffer="{Binding Trends.GpuUsage}" Stroke="{StaticResource UsageTrendBrush}"/>
+                    <ctl:TrendLine Buffer="{Binding UsageTrend}" Stroke="{StaticResource UsageTrendBrush}"/>
                 </ctl:TrendGraph.Lines>
             </ctl:TrendGraph>
-            <ItemsControl ItemsSource="{Binding TopGpuProc}">
+            <ItemsControl ItemsSource="{Binding TopProcesses}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Grid Margin="0,1">

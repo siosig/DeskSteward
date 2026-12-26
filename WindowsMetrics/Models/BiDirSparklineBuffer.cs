@@ -1,20 +1,13 @@
 using System.Windows;
-using System.Windows.Media;
 
 namespace WindowsMetrics.Models;
 
-public class BiDirSparklineBuffer
+public sealed class BiDirSparklineBuffer(int capacity)
 {
-    private readonly double[] _pos; // Upward direction (RX)
-    private readonly double[] _neg; // Downward direction (TX)
+    private readonly double[] _pos = new double[capacity]; // Upward direction (RX)
+    private readonly double[] _neg = new double[capacity]; // Downward direction (TX)
     private int _head, _count;
     public int Capacity => _pos.Length;
-
-    public BiDirSparklineBuffer(int capacity)
-    {
-        _pos = new double[capacity];
-        _neg = new double[capacity];
-    }
 
     public void Push(double pos, double neg)
     {
@@ -40,12 +33,13 @@ public class BiDirSparklineBuffer
         return (p, n);
     }
 
-    // RX = above the center line, TX = below the center line. Returns two PointCollections.
-    public (PointCollection Pos, PointCollection Neg) ToPoints(double width, double height)
+    // RX = above the center line, TX = below the center line. Returns one point array for each.
+    public (Point[] Pos, Point[] Neg) ToPoints(double width, double height)
     {
-        var posPts = new PointCollection();
-        var negPts = new PointCollection();
-        if (_count == 0) return (posPts, negPts);
+        if (_count == 0) return ([], []);
+
+        var posPts = new Point[_count];
+        var negPts = new Point[_count];
 
         var (posVals, negVals) = ToArrays();
         double halfH = height / 2.0;
@@ -58,8 +52,8 @@ public class BiDirSparklineBuffer
         for (int i = 0; i < _count; i++)
         {
             double x = (total - _count + i) * xStep;
-            posPts.Add(new Point(x, halfH - posVals[i] / max * halfH));
-            negPts.Add(new Point(x, halfH + negVals[i] / max * halfH));
+            posPts[i] = new Point(x, halfH - posVals[i] / max * halfH);
+            negPts[i] = new Point(x, halfH + negVals[i] / max * halfH);
         }
         return (posPts, negPts);
     }

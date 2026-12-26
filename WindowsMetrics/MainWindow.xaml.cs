@@ -1,24 +1,27 @@
-using System.Runtime.InteropServices;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using WindowsMetrics.Services;
+using WindowsMetrics.Services.Abstractions;
 using WindowsMetrics.ViewModels;
+using WindowsMetrics.Views.Shell;
 
 namespace WindowsMetrics;
 
 public partial class MainWindow : Window
 {
-    private readonly AppSettings _appSettings;
+    private readonly MainViewModel _viewModel;
+    private readonly IWindowPositionStore _positionStore;
+    private readonly DispatcherTimer _desktopTimer;
 
-    public MainWindow(MainViewModel vm, AppSettings appSettings)
+    public MainWindow(MainViewModel viewModel, IWindowPositionStore positionStore)
     {
         InitializeComponent();
-        _appSettings = appSettings;
-        DataContext = vm;
+        _viewModel = viewModel;
+        _positionStore = positionStore;
+        DataContext = viewModel;
 
         // Load the icon from the embedded manifest resource: a relative pack URI in XAML
         // needs Assembly.Location (empty in single-file publish) and crashes InitializeComponent().
@@ -30,31 +33,15 @@ public partial class MainWindow : Window
             }
         }
 
-        vm.SnapshotApplied += () =>
-        {
-            MemSection.UpdateBars();
-            NetSec.UpdateSparkline();
-        };
+        viewModel.Calendar.PropertyChanged += OnCalendarChanged;
         Loaded += OnLoaded;
         Closing += OnClosing;
-        vm.StartConsuming(CancellationToken.None);
 
         // Explorer offers no public change notification for desktop switches, so poll.
         _desktopTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-        _desktopTimer.Tick += (_, _) => UpdateDesktopName();
+        _desktopTimer.Tick += (_, _) => _viewModel.Desktop.Refresh();
         _desktopTimer.Start();
-        UpdateDesktopName();
-    }
-
-    private readonly VirtualDesktopReader _desktopReader = new();
-    private readonly DispatcherTimer _desktopTimer;
-
-    private void UpdateDesktopName()
-    {
-        var name = _desktopReader.ReadCurrentName();
-        DesktopNameText.Text = name ?? string.Empty;
-        DesktopNameText.ToolTip = name;
-        DesktopNameText.Visibility = name is null ? Visibility.Collapsed : Visibility.Visible;
+        _viewModel.Desktop.Refresh();
     }
 
     private const int WM_NCHITTEST = 0x0084;
@@ -64,14 +51,11 @@ public partial class MainWindow : Window
     private const int HTBOTTOMLEFT = 16;
     private const int ResizeGrip = 6; // px
 
-    [DllImport("user32.dll")]
-    private static extern bool GetCursorPos(out System.Drawing.Point pt);
-
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (msg == WM_NCHITTEST)
         {
-            GetCursorPos(out var pt);
+            NativeMethods.GetCursorPos(out var pt);
             var left   = Left;
             var right  = Left + ActualWidth;
             var bottom = Top + ActualHeight;
@@ -93,7 +77,7 @@ public partial class MainWindow : Window
         source?.AddHook(WndProc);
 
         MicaHelper.Apply(this);
-        var pos = WindowPositionService.Load();
+        var pos = _positionStore.Load();
         if (pos.HasValue)
         {
             Left = pos.Value.Left;
@@ -108,38 +92,13 @@ public partial class MainWindow : Window
             Top = screen.Top + 16;
         }
 
-        // Restore calendar collapsed state
-        if (_appSettings.IsCalendarExpanded)
-        {
-            CalendarContent.Visibility = Visibility.Visible;
-            CalendarToggle.Text = "▼";
-            DtSection.StartTimer();
-        }
-        else
-        {
-            CalendarContent.Visibility = Visibility.Collapsed;
-            CalendarToggle.Text = "▶";
-            DtSection.StopTimer();
-        }
-
-        // Initialize font settings combo box
-        _suppressFontEvents = true;
-        var families = System.Windows.Media.Fonts.SystemFontFamilies
-            .Select(f => f.Source)
-            .OrderBy(n => n)
-            .ToList();
-        FontFamilyCb.ItemsSource = families;
-        FontFamilyCb.SelectedItem = _appSettings.FontFamilyName;
-
-        var sizes = Enumerable.Range(8, 17).Select(i => (double)i).ToList();
-        FontSizeCb.ItemsSource = sizes;
-        FontSizeCb.SelectedItem = Math.Round(_appSettings.FontSize);
-        _suppressFontEvents = false;
+        SyncClockTimer();
+        _viewModel.Settings.Initialize();
     }
 
-    private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+    private void OnClosing(object? sender, CancelEventArgs e)
     {
-        WindowPositionService.Save(Left, Top, Width);
+        _positionStore.Save(new WindowPosition(Left, Top, Width));
     }
 
     private void TitleBar_MouseDown(object sender, MouseButtonEventArgs e)
@@ -153,46 +112,20 @@ public partial class MainWindow : Window
         Hide();
     }
 
-    public void ToggleSettings()
+    public void ToggleSettings() => _viewModel.Settings.TogglePanelCommand.Execute(null);
+
+    private void CalendarHeader_Toggle(object sender, MouseButtonEventArgs e) =>
+        _viewModel.Calendar.ToggleCommand.Execute(null);
+
+    private void OnCalendarChanged(object? sender, PropertyChangedEventArgs e)
     {
-        SettingsPanel.Visibility = SettingsPanel.Visibility == Visibility.Visible
-            ? Visibility.Collapsed
-            : Visibility.Visible;
+        if (e.PropertyName == nameof(CalendarViewModel.IsExpanded))
+            SyncClockTimer();
     }
 
-    private void CalendarHeader_Toggle(object sender, MouseButtonEventArgs e)
+    // 閉じている間は時計を描き直す必要がないので、タイマーも止める。
+    private void SyncClockTimer()
     {
-        bool expanding = CalendarContent.Visibility != Visibility.Visible;
-        CalendarContent.Visibility = expanding ? Visibility.Visible : Visibility.Collapsed;
-        CalendarToggle.Text = expanding ? "▼" : "▶";
-        if (expanding) DtSection.StartTimer(); else DtSection.StopTimer();
-        _appSettings.IsCalendarExpanded = expanding;
-        _appSettings.Save();
-    }
-
-    private void SettingsBtn_Click(object sender, RoutedEventArgs e)
-    {
-        SettingsPanel.Visibility = SettingsPanel.Visibility == Visibility.Visible
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-    }
-
-    private bool _suppressFontEvents;
-
-    private void FontFamilyCb_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
-    {
-        if (_suppressFontEvents || FontFamilyCb.SelectedItem is not string selected) return;
-        Application.Current.Resources["AppFontFamily"] = new FontFamily(selected);
-        _appSettings.FontFamilyName = selected;
-        _appSettings.Save();
-    }
-
-    private void FontSizeCb_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
-    {
-        if (_suppressFontEvents || FontSizeCb.SelectedItem is not double selected) return;
-        Application.Current.Resources["AppFontSize"] = selected;
-        Application.Current.Resources["AppFontSizeSmall"] = Math.Max(6.0, selected - 2);
-        _appSettings.FontSize = selected;
-        _appSettings.Save();
+        if (_viewModel.Calendar.IsExpanded) DtSection.StartTimer(); else DtSection.StopTimer();
     }
 }

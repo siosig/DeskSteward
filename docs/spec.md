@@ -1,3 +1,8 @@
+---
+description: "WindowsMetrics の利用者向けの仕様（表示セクション・タイトルバー・トレイ・設定・取得先・配布物・保存先・ログ）。挙動や既定値を確かめる作業のときに読む。"
+updated: 2026-12-26
+---
+
 # WindowsMetrics 仕様
 
 ## 概要
@@ -35,17 +40,17 @@ WindowsMetrics は、Windows のシステムメトリクス（CPU・メモリ・
 
 `TrayIconService` が通知領域にアイコン（ツールチップは `WindowsMetrics`）を表示する。
 
-- 右クリックメニュー: `Settings`（ウィンドウを表示して設定パネルを開閉する）、`Exit`（アプリを終了する）。
+- 右クリックメニュー: `Settings`（ウィンドウを表示して設定パネルを開閉する）、`Exit`（アプリを終了する）。`Exit` はアイコンとウィンドウをすぐに消し、メトリクス取得の停止（最大 5 秒）とログの書き出しを終えてからプロセスを終える。その間に起動すると、二重起動と判定される。
 - ダブルクリック: ウィンドウを表示して前面に出す。
 - ウィンドウの閉じるボタンは終了せず、ウィンドウを隠す（`MainWindow.CloseBtn_Click`）。
 
 ### 設定
 
-設定パネルでフォントとフォントサイズを変更できる。サイズは 8〜24 に丸める。カレンダーの開閉状態も保存される。ウィンドウの位置と幅は、ウィンドウを閉じるときに保存される。起動時にこれらを復元する。
+設定パネルでフォントとフォントサイズを変更できる。サイズは 8〜24 に丸める。カレンダーの開閉状態も保存される。ウィンドウの位置と幅は、アプリの終了処理（`Shutdown` に伴うウィンドウの `Closing`）で保存される。閉じるボタンはウィンドウを隠すだけなので保存しない。起動時にこれらを復元する。
 
 ### 単一インスタンス
 
-名前付き Mutex（`WindowsMetrics_SingleInstance`）で多重起動を防ぐ。2 つ目以降の起動はすぐに終了する（`App.xaml.cs`）。
+名前付き Mutex（`WindowsMetrics_SingleInstance`）で多重起動を防ぐ。2 つ目以降の起動はすぐに終了する（`Composition/SingleInstanceGuard`）。
 
 ### ログ
 
@@ -81,7 +86,7 @@ Serilog でファイルに記録する。最小レベルは Information（`Micro
 | `FontSize` | REG_SZ | フォントサイズ（インバリアントカルチャの文字列） |
 | `IsCalendarExpanded` | REG_DWORD | カレンダーの開閉（1 が開） |
 
-同じキーに `WindowPositionService.Save()` が `Left`・`Top`・`Width`（いずれも REG_DWORD）を書く。`AppSettings.Load()` は、取得先の URL と取得間隔（`WindowsExporterUrl`・`LhmUrl`・`WindowsExporterIntervalMs`・`LhmIntervalMs`）も同じキーから読む。アプリはこれらを書かない。
+同じキーに `WindowPositionStore.Save()` が `Left`・`Top`・`Width`（いずれも REG_DWORD）を書く。`AppSettings.Load()` は、取得先の URL と取得間隔（`WindowsExporterUrl`・`LhmUrl`・`WindowsExporterIntervalMs`・`LhmIntervalMs`）も同じキーから読む。アプリはこれらを書かない。
 
 ### ログ
 

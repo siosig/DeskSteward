@@ -4,7 +4,7 @@ namespace WindowsMetrics.Models;
 /// Computes the rate of change (units/sec) from a CUMULATIVE counter metric.
 /// Returns null on the first call, or when the counter resets (negative delta).
 /// </summary>
-public class CounterTracker
+public sealed class CounterTracker
 {
     private double? _lastValue;
     private ulong _lastTimeNano;

@@ -28,7 +28,7 @@ public sealed record MetricsSnapshot
     public SnapshotOrigin? Origin { get; init; }
 }
 
-public class MemoryInfo
+public sealed class MemoryInfo
 {
     public double AvailableBytes { get; init; }
     public double TotalBytes { get; init; }
@@ -53,7 +53,7 @@ public class MemoryInfo
     public bool IsUsageKnown => TotalBytes > 1;
 }
 
-public class ProcessSnapshot
+public sealed class ProcessSnapshot
 {
     public string Name { get; init; } = string.Empty;
     public long Pid { get; init; }
@@ -113,7 +113,7 @@ public sealed record GpuInfo
     public double? AvgTempC { get; init; }
 }
 
-public class GpuProcessSnapshot
+public sealed class GpuProcessSnapshot
 {
     public string Name { get; init; } = string.Empty;
     public long Pid { get; init; }
@@ -148,7 +148,7 @@ public sealed record HardwareTemperatures
     public double? AvgTempC => ValidReadings.Any() ? ValidReadings.Average() : null;
 }
 
-public class DiskInfo
+public sealed class DiskInfo
 {
     public string DriveLetter { get; init; } = string.Empty;
     public double TemperatureCelsius { get; init; }
@@ -159,14 +159,14 @@ public class DiskInfo
     public double? WriteBytesPerSec { get; init; }
 }
 
-public class NetworkInfo
+public sealed class NetworkInfo
 {
     public string InterfaceName { get; init; } = string.Empty;
     public double TotalSendBytesPerSec { get; init; }
     public double TotalRecvBytesPerSec { get; init; }
 }
 
-public class NetworkProcessSnapshot
+public sealed class NetworkProcessSnapshot
 {
     public string Name { get; init; } = string.Empty;
     public long Pid { get; init; }

@@ -1,5 +1,6 @@
 using WindowsMetrics.Models;
 using WindowsMetrics.Services;
+using WindowsMetrics.Tests.Support;
 
 namespace WindowsMetrics.Tests;
 
@@ -14,7 +15,7 @@ public class MetricsParserTests
     [Fact]
     public void Parse_MemoryAvailable_SetCorrectly()
     {
-        var parser = new MetricsParser();
+        var parser = new MetricsParser(new StubDriveModelProvider());
         var flat = BuildRequest("windows_memory_available_bytes", 4_000_000_000);
         var snapshot = parser.Parse(flat);
         Assert.Equal(4_000_000_000, snapshot.Memory.AvailableBytes);
@@ -25,14 +26,40 @@ public class MetricsParserTests
     {
         // The Objects card (process/thread/handle counts, processor queue length) was removed;
         // its windows_exporter series must no longer be pulled out of the scrape at all.
-        Assert.DoesNotContain(MetricsParser.RequiredMetricPrefixes, p => p.StartsWith("windows_system_"));
+        Assert.DoesNotContain(MetricsParser.RequiredMetricPrefixes, p => p.StartsWith("windows_system_", StringComparison.Ordinal));
         Assert.DoesNotContain(MetricsParser.RequiredMetricPrefixes, p => p == "windows_process_handles");
+    }
+
+    [Fact]
+    public void RequiredMetricPrefixes_Declared_ContainsSixteenPrefixesInOrder()
+    {
+        string[] expected =
+        [
+            "windows_cpu_",
+            "windows_memory_",
+            "windows_process_working_set_bytes",
+            "windows_process_cpu_time_seconds_total",
+            "windows_logical_disk_",
+            "windows_net_bytes_",
+            "windows_gpu_engine_time_seconds_total",
+            "windows_thermalzone_temperature_celsius",
+            "lhm_memory_temperature_celsius",
+            "lhm_storage_temperature_celsius",
+            "lhm_cpu_temperature_celsius",
+            "lhm_gpunvidia_temperature_celsius",
+            "lhm_gpuamd_temperature_celsius",
+            "lhm_gpuintel_temperature_celsius",
+            "lhm_motherboard_temperature_celsius",
+            "lhm_motherboard_fan_rpm",
+        ];
+
+        Assert.Equal(expected, MetricsParser.RequiredMetricPrefixes);
     }
 
     [Fact]
     public void Parse_CpuCounter_FirstCall_ReturnsZero()
     {
-        var parser = new MetricsParser();
+        var parser = new MetricsParser(new StubDriveModelProvider());
         var flat = BuildRequest("windows_cpu_time_seconds_total", 100,
             new Dictionary<string, string> { ["mode"] = "idle", ["core"] = "0" }, isCumulative: true);
         var snapshot = parser.Parse(flat);
@@ -43,7 +70,7 @@ public class MetricsParserTests
     [Fact]
     public void Parse_UnknownMetric_DoesNotThrow()
     {
-        var parser = new MetricsParser();
+        var parser = new MetricsParser(new StubDriveModelProvider());
         var flat = BuildRequest("unknown_metric_xyz", 42);
         var ex = Record.Exception(() => parser.Parse(flat));
         Assert.Null(ex);
@@ -52,7 +79,7 @@ public class MetricsParserTests
     [Fact]
     public void Parse_DiskVolume_CreatesEntry()
     {
-        var parser = new MetricsParser();
+        var parser = new MetricsParser(new StubDriveModelProvider());
         var flat = BuildRequest("windows_logical_disk_percent_disk_time", 5.0,
             new Dictionary<string, string> { ["volume"] = "C:" });
         var snapshot = parser.Parse(flat);
@@ -63,7 +90,7 @@ public class MetricsParserTests
     [Fact]
     public void Parse_DiskVolume_CalculatesUsagePercent()
     {
-        var parser = new MetricsParser();
+        var parser = new MetricsParser(new StubDriveModelProvider());
         var metrics = new List<FlatMetric>
         {
             new("windows_logical_disk_size_bytes", new Dictionary<string, string> { ["volume"] = "C:" }, 1_000_000_000_000, 1_000_000_000, false),
@@ -82,7 +109,7 @@ public class MetricsParserTests
     {
         // A failed scrape passes an empty batch through so the connection-state update
         // still happens, but it must not wipe out previously observed metric values.
-        var parser = new MetricsParser();
+        var parser = new MetricsParser(new StubDriveModelProvider());
         parser.Parse(BuildRequest("windows_memory_available_bytes", 4_000_000_000));
 
         var snapshot = parser.Parse([]);
@@ -96,7 +123,7 @@ public class MetricsParserTests
     [Fact]
     public void Parse_LhmCpuPackageArrivesAfterThermalZone_ReplacesThermalZoneValue()
     {
-        var parser = new MetricsParser();
+        var parser = new MetricsParser(new StubDriveModelProvider());
         var afterThermalZone = parser.Parse(BuildRequest("windows_thermalzone_temperature_celsius", 27.85));
         Assert.Equal(27.85, afterThermalZone.Cpu.TemperatureCelsius);
 
@@ -108,7 +135,7 @@ public class MetricsParserTests
     [Fact]
     public void Parse_LhmCpuPackageTemperature_SurvivesSubsequentWindowsExporterCpuBatch()
     {
-        var parser = new MetricsParser();
+        var parser = new MetricsParser(new StubDriveModelProvider());
         parser.Parse(LhmTemperature("lhm_cpu_temperature_celsius", "CPU Package", 50.5));
 
         var weCpuBatch = BuildRequest("windows_cpu_time_seconds_total", 100,
@@ -121,7 +148,7 @@ public class MetricsParserTests
     [Fact]
     public void Parse_LhmCpuPackageBecomesInvalid_FallsBackToThermalZone()
     {
-        var parser = new MetricsParser();
+        var parser = new MetricsParser(new StubDriveModelProvider());
         parser.Parse(BuildRequest("windows_thermalzone_temperature_celsius", 27.85));
         parser.Parse(LhmTemperature("lhm_cpu_temperature_celsius", "CPU Package", 50.5));
 
@@ -134,7 +161,7 @@ public class MetricsParserTests
     [Fact]
     public void Parse_GpuCoreTemperature_SurvivesSubsequentWindowsExporterBatch()
     {
-        var parser = new MetricsParser();
+        var parser = new MetricsParser(new StubDriveModelProvider());
         parser.Parse(LhmTemperature("lhm_gpunvidia_temperature_celsius", "GPU Core", 43));
 
         var snapshot = parser.Parse(BuildRequest("windows_memory_available_bytes", 4_000_000_000));
@@ -157,7 +184,7 @@ public class MetricsParserTests
     [Fact]
     public void Parse_LhmMotherboardBatch_FillsAllSevenFieldsAndFan()
     {
-        var parser = new MetricsParser();
+        var parser = new MetricsParser(new StubDriveModelProvider());
         var snapshot = parser.Parse(BoardBatch());
 
         Assert.Equal(47.4, snapshot.Temperatures.SysCelsius);
@@ -173,7 +200,7 @@ public class MetricsParserTests
     [Fact]
     public void Parse_MotherboardTemperatures_SurviveSubsequentWindowsExporterBatch()
     {
-        var parser = new MetricsParser();
+        var parser = new MetricsParser(new StubDriveModelProvider());
         parser.Parse(BoardBatch());
 
         var snapshot = parser.Parse(BuildRequest("windows_memory_available_bytes", 4_000_000_000));
@@ -184,7 +211,7 @@ public class MetricsParserTests
     [Fact]
     public void Parse_MotherboardSysCelsius_IsNotDerivedFromThermalZone()
     {
-        var parser = new MetricsParser();
+        var parser = new MetricsParser(new StubDriveModelProvider());
         parser.Parse(BuildRequest("windows_thermalzone_temperature_celsius", 27.85));
 
         var snapshot = parser.Parse([]);
@@ -195,7 +222,7 @@ public class MetricsParserTests
     [Fact]
     public void Parse_CpuCoreStats_SurviveSubsequentWindowsExporterBatch()
     {
-        var parser = new MetricsParser();
+        var parser = new MetricsParser(new StubDriveModelProvider());
         var lhmCpuBatch = new List<FlatMetric>
         {
             new("lhm_cpu_temperature_celsius", new Dictionary<string, string> { ["sensorName"] = "P-Core 1" }, 45, 1, false),
@@ -213,7 +240,7 @@ public class MetricsParserTests
     [Fact]
     public void Parse_GpuStats_SurviveSubsequentWindowsExporterBatch()
     {
-        var parser = new MetricsParser();
+        var parser = new MetricsParser(new StubDriveModelProvider());
         var lhmGpuBatch = new List<FlatMetric>
         {
             new("lhm_gpunvidia_temperature_celsius", new Dictionary<string, string> { ["sensorName"] = "GPU Core" }, 43, 1, false),

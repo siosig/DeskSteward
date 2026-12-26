@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Xml.Linq;
-using WindowsMetrics.Services;
+using WindowsMetrics.Views.Shell;
 
 namespace WindowsMetrics.Tests;
 

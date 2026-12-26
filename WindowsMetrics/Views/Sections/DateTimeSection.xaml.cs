@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows.Controls;
 using System.Windows.Threading;
 
@@ -21,6 +22,6 @@ public partial class DateTimeSection : UserControl
 
     private void UpdateTime()
     {
-        LocalTime.Text = DateTime.Now.ToString("yyyy-MM-dd  HH:mm:ss");
+        LocalTime.Text = DateTime.Now.ToString("yyyy-MM-dd  HH:mm:ss", CultureInfo.CurrentCulture);
     }
 }

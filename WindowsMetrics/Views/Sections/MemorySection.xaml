@@ -18,14 +18,14 @@
                 <TextBlock Grid.Column="0" Text="Memory:" Foreground="#C5FFFFFF"/>
                 <Border Grid.Column="1" CornerRadius="3" Background="#15FFFFFF" Height="6" Margin="6,0" VerticalAlignment="Center">
                     <Border x:Name="MemBar" CornerRadius="3" HorizontalAlignment="Left"
-                            Background="{Binding MemUsagePercent, Converter={StaticResource PctColor}}"/>
+                            Background="{Binding UsagePercent, Converter={StaticResource PctColor}}"/>
                 </Border>
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
-                    <TextBlock Text="{Binding MemUsedBytes, Converter={StaticResource BytesConv}}" Foreground="White"/>
+                    <TextBlock Text="{Binding UsedBytes, Converter={StaticResource BytesConv}}" Foreground="White"/>
                     <TextBlock Text=" / " Foreground="#87FFFFFF"/>
-                    <TextBlock Text="{Binding MemTotalBytes, Converter={StaticResource BytesConv}}" Foreground="White"/>
+                    <TextBlock Text="{Binding TotalBytes, Converter={StaticResource BytesConv}}" Foreground="White"/>
                     <TextBlock Text=" " Foreground="#87FFFFFF"/>
-                    <TextBlock Text="{Binding MemUsagePercent, StringFormat={}{0:0}%}" Foreground="White"/>
+                    <TextBlock Text="{Binding UsagePercent, StringFormat={}{0:0}%}" Foreground="White"/>
                 </StackPanel>
             </Grid>
             <Grid Margin="0,4,0,0">

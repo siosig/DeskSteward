@@ -1,5 +1,6 @@
 using Microsoft.Win32;
 using WindowsMetrics.Models;
+using WindowsMetrics.Infrastructure.Settings;
 using WindowsMetrics.Services;
 
 namespace WindowsMetrics.Tests;
@@ -73,6 +74,57 @@ public sealed class AppSettingsTests : IDisposable
         settings.Load();
 
         Assert.Equal(2000, settings.LhmIntervalMs);
+        Assert.Empty(settings.LoadWarnings);
+    }
+
+    [Fact]
+    public void Save_ChangedSettings_WritesExpectedValueNamesAndKinds()
+    {
+        var settings = new AppSettings(TestRegPath)
+        {
+            FontFamilyName = "Consolas",
+            FontSize = 12.5,
+            IsCalendarExpanded = true,
+        };
+        settings.Save();
+
+        using var key = Registry.CurrentUser.OpenSubKey(TestRegPath);
+        Assert.NotNull(key);
+        Assert.Equal(
+            ["FontFamilyName", "FontSize", "IsCalendarExpanded"],
+            key.GetValueNames().Order(StringComparer.Ordinal));
+        Assert.Equal(RegistryValueKind.String, key.GetValueKind("FontFamilyName"));
+        Assert.Equal(RegistryValueKind.String, key.GetValueKind("FontSize"));
+        Assert.Equal(RegistryValueKind.DWord, key.GetValueKind("IsCalendarExpanded"));
+        Assert.Equal("Consolas", key.GetValue("FontFamilyName"));
+        Assert.Equal("12.5", key.GetValue("FontSize"));
+        Assert.Equal(1, key.GetValue("IsCalendarExpanded"));
+    }
+
+    [Fact]
+    public void Load_AllStoredValues_RestoresEverySetting()
+    {
+        using (var key = Registry.CurrentUser.CreateSubKey(TestRegPath))
+        {
+            key.SetValue("FontFamilyName", "Consolas", RegistryValueKind.String);
+            key.SetValue("FontSize", "12.5", RegistryValueKind.String);
+            key.SetValue("IsCalendarExpanded", 1, RegistryValueKind.DWord);
+            key.SetValue("WindowsExporterIntervalMs", 1500, RegistryValueKind.DWord);
+            key.SetValue("LhmIntervalMs", 2500, RegistryValueKind.DWord);
+            key.SetValue("WindowsExporterUrl", "http://127.0.0.1:19182/metrics", RegistryValueKind.String);
+            key.SetValue("LhmUrl", "http://127.0.0.1:18085/metrics", RegistryValueKind.String);
+        }
+
+        var settings = new AppSettings(TestRegPath);
+        settings.Load();
+
+        Assert.Equal("Consolas", settings.FontFamilyName);
+        Assert.Equal(12.5, settings.FontSize);
+        Assert.True(settings.IsCalendarExpanded);
+        Assert.Equal(1500, settings.WindowsExporterIntervalMs);
+        Assert.Equal(2500, settings.LhmIntervalMs);
+        Assert.Equal(new Uri("http://127.0.0.1:19182/metrics"), settings.WindowsExporterUrl);
+        Assert.Equal(new Uri("http://127.0.0.1:18085/metrics"), settings.LhmUrl);
         Assert.Empty(settings.LoadWarnings);
     }
 

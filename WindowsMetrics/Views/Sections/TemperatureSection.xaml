@@ -12,54 +12,54 @@
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="Mother: " Foreground="#C5FFFFFF"/>
                 <TextBlock Text="SYS " Foreground="{StaticResource BoardSysBrush}"/>
-                <TextBlock Text="{Binding Temperatures.SysCelsius, StringFormat={}{0:0}°C, TargetNullValue=--}"
-                           Foreground="{Binding Temperatures.SysCelsius, Converter={StaticResource TempColor}}"
+                <TextBlock Text="{Binding Readings.SysCelsius, StringFormat={}{0:0}°C, TargetNullValue=--}"
+                           Foreground="{Binding Readings.SysCelsius, Converter={StaticResource TempColor}}"
                           />
                 <TextBlock Text="  CPU " Foreground="{StaticResource BoardCpuBrush}"/>
-                <TextBlock Text="{Binding Temperatures.BoardCpuCelsius, StringFormat={}{0:0}°C, TargetNullValue=--}"
-                           Foreground="{Binding Temperatures.BoardCpuCelsius, Converter={StaticResource TempColor}}"
+                <TextBlock Text="{Binding Readings.BoardCpuCelsius, StringFormat={}{0:0}°C, TargetNullValue=--}"
+                           Foreground="{Binding Readings.BoardCpuCelsius, Converter={StaticResource TempColor}}"
                           />
                 <TextBlock Text="  MOS " Foreground="{StaticResource BoardMosBrush}"/>
-                <TextBlock Text="{Binding Temperatures.MosCelsius, StringFormat={}{0:0}°C, TargetNullValue=--}"
-                           Foreground="{Binding Temperatures.MosCelsius, Converter={StaticResource TempColor}}"
+                <TextBlock Text="{Binding Readings.MosCelsius, StringFormat={}{0:0}°C, TargetNullValue=--}"
+                           Foreground="{Binding Readings.MosCelsius, Converter={StaticResource TempColor}}"
                           />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,2">
                 <TextBlock Text="PCH " Foreground="{StaticResource BoardPchBrush}"/>
-                <TextBlock Text="{Binding Temperatures.PchCelsius, StringFormat={}{0:0}°C, TargetNullValue=--}"
-                           Foreground="{Binding Temperatures.PchCelsius, Converter={StaticResource TempColor}}"
+                <TextBlock Text="{Binding Readings.PchCelsius, StringFormat={}{0:0}°C, TargetNullValue=--}"
+                           Foreground="{Binding Readings.PchCelsius, Converter={StaticResource TempColor}}"
                           />
                 <TextBlock Text="  Sock " Foreground="{StaticResource BoardSockBrush}"/>
-                <TextBlock Text="{Binding Temperatures.SockCelsius, StringFormat={}{0:0}°C, TargetNullValue=--}"
-                           Foreground="{Binding Temperatures.SockCelsius, Converter={StaticResource TempColor}}"
+                <TextBlock Text="{Binding Readings.SockCelsius, StringFormat={}{0:0}°C, TargetNullValue=--}"
+                           Foreground="{Binding Readings.SockCelsius, Converter={StaticResource TempColor}}"
                           />
                 <TextBlock Text="  PCIe " Foreground="{StaticResource BoardPcieBrush}"/>
-                <TextBlock Text="{Binding Temperatures.PcieCelsius, StringFormat={}{0:0}°C, TargetNullValue=--}"
-                           Foreground="{Binding Temperatures.PcieCelsius, Converter={StaticResource TempColor}}"
+                <TextBlock Text="{Binding Readings.PcieCelsius, StringFormat={}{0:0}°C, TargetNullValue=--}"
+                           Foreground="{Binding Readings.PcieCelsius, Converter={StaticResource TempColor}}"
                           />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,2">
                 <TextBlock Text="M2 " Foreground="{StaticResource BoardM2Brush}"/>
-                <TextBlock Text="{Binding Temperatures.M2Celsius, StringFormat={}{0:0}°C, TargetNullValue=--}"
-                           Foreground="{Binding Temperatures.M2Celsius, Converter={StaticResource TempColor}}"
+                <TextBlock Text="{Binding Readings.M2Celsius, StringFormat={}{0:0}°C, TargetNullValue=--}"
+                           Foreground="{Binding Readings.M2Celsius, Converter={StaticResource TempColor}}"
                           />
                 <TextBlock Text="  Fan1 " Foreground="#C5FFFFFF"/>
-                <TextBlock Text="{Binding Temperatures.FanRpm, StringFormat={}{0:0}rpm, TargetNullValue=--}"
+                <TextBlock Text="{Binding Readings.FanRpm, StringFormat={}{0:0}rpm, TargetNullValue=--}"
                            Foreground="White"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,2">
                 <TextBlock Text="min " Foreground="#80FFFFFF"/>
-                <TextBlock Text="{Binding Temperatures.MinTempC, StringFormat={}{0:0}°C, TargetNullValue=--}"
-                           Foreground="{Binding Temperatures.MinTempC, Converter={StaticResource TempColor}}"/>
+                <TextBlock Text="{Binding Readings.MinTempC, StringFormat={}{0:0}°C, TargetNullValue=--}"
+                           Foreground="{Binding Readings.MinTempC, Converter={StaticResource TempColor}}"/>
                 <TextBlock Text="  max " Foreground="#80FFFFFF"/>
-                <TextBlock Text="{Binding Temperatures.MaxTempC, StringFormat={}{0:0}°C, TargetNullValue=--}"
-                           Foreground="{Binding Temperatures.MaxTempC, Converter={StaticResource TempColor}}"/>
+                <TextBlock Text="{Binding Readings.MaxTempC, StringFormat={}{0:0}°C, TargetNullValue=--}"
+                           Foreground="{Binding Readings.MaxTempC, Converter={StaticResource TempColor}}"/>
                 <TextBlock Text="  avg " Foreground="#80FFFFFF"/>
-                <TextBlock Text="{Binding Temperatures.AvgTempC, StringFormat={}{0:0}°C, TargetNullValue=--}"
-                           Foreground="{Binding Temperatures.AvgTempC, Converter={StaticResource TempColor}}"/>
+                <TextBlock Text="{Binding Readings.AvgTempC, StringFormat={}{0:0}°C, TargetNullValue=--}"
+                           Foreground="{Binding Readings.AvgTempC, Converter={StaticResource TempColor}}"/>
             </StackPanel>
             <ctl:TrendGraph Height="48" Margin="0,4,0,0"
-                            Revision="{Binding BoardTrendRevision}"
+                            Revision="{Binding TrendRevision}"
                             AutomationProperties.Name="Motherboard temperature trend">
                 <ctl:TrendGraph.Lines>
                     <ctl:TrendLine Buffer="{Binding Trends.BoardSys}" Stroke="{StaticResource BoardSysBrush}"/>

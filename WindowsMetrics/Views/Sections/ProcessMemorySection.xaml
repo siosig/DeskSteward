@@ -13,23 +13,23 @@
             <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
                 <TextBlock Text="m: Memory " Foreground="#C5FFFFFF"/>
                 <TextBlock Text="min " Foreground="#80FFFFFF"/>
-                <TextBlock Text="{Binding MemMinTempC, StringFormat={}{0:0}°C, FallbackValue=--, TargetNullValue=--}"
-                           Foreground="{Binding MemMinTempC, Converter={StaticResource TempColor}}"/>
+                <TextBlock Text="{Binding MinTempC, StringFormat={}{0:0}°C, FallbackValue=--, TargetNullValue=--}"
+                           Foreground="{Binding MinTempC, Converter={StaticResource TempColor}}"/>
                 <TextBlock Text="  max " Foreground="#80FFFFFF"/>
-                <TextBlock Text="{Binding MemMaxTempC, StringFormat={}{0:0}°C, FallbackValue=--, TargetNullValue=--}"
-                           Foreground="{Binding MemMaxTempC, Converter={StaticResource TempColor}}"/>
+                <TextBlock Text="{Binding MaxTempC, StringFormat={}{0:0}°C, FallbackValue=--, TargetNullValue=--}"
+                           Foreground="{Binding MaxTempC, Converter={StaticResource TempColor}}"/>
                 <TextBlock Text="  avg " Foreground="#80FFFFFF"/>
-                <TextBlock Text="{Binding MemAvgTempC, StringFormat={}{0:0}°C, FallbackValue=--, TargetNullValue=--}"
-                           Foreground="{Binding MemAvgTempC, Converter={StaticResource TempColor}}"/>
+                <TextBlock Text="{Binding AvgTempC, StringFormat={}{0:0}°C, FallbackValue=--, TargetNullValue=--}"
+                           Foreground="{Binding AvgTempC, Converter={StaticResource TempColor}}"/>
             </StackPanel>
             <ctl:TrendGraph Height="24" Margin="0,2,0,0"
-                            Revision="{Binding UsageTrendRevision}"
+                            Revision="{Binding TrendRevision}"
                             AutomationProperties.Name="Memory usage trend">
                 <ctl:TrendGraph.Lines>
-                    <ctl:TrendLine Buffer="{Binding Trends.MemoryUsage}" Stroke="{StaticResource UsageTrendBrush}"/>
+                    <ctl:TrendLine Buffer="{Binding UsageTrend}" Stroke="{StaticResource UsageTrendBrush}"/>
                 </ctl:TrendGraph.Lines>
             </ctl:TrendGraph>
-            <ItemsControl ItemsSource="{Binding TopMemProc}">
+            <ItemsControl ItemsSource="{Binding TopProcesses}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Grid Margin="0,1">

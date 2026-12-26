@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace WindowsMetrics.Services;
+namespace WindowsMetrics.Views.Shell;
 
 /// <summary>Reads the application icon embedded in the assembly as a manifest resource.</summary>
 public static class AppIconResource
