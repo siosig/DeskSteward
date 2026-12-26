@@ -198,7 +198,7 @@ Changes other than the font take effect with "OK" or "Apply".
 
 ### Tray menu
 
-Right-click the tray icon to toggle the indicator or the background image, choose the power mode, run a hotkey (when hotkeys are enabled and some entry is marked to appear in the tray), open `Settings`, or `Exit`. Double-click shows the main window. The integrated features keep running when the main window is closed.
+Right-click the tray icon to toggle the indicator or the background image, choose the power mode, run a hotkey (when hotkeys are enabled and some entry is marked to appear in the tray), open `Settings`, or `Exit`. Click the icon to open the settings window. Double-click also shows the main window. The integrated features keep running when the main window is closed.
 
 ### `/powertoggle`
 

@@ -126,13 +126,20 @@ public sealed class DesktopPinService : IDisposable
         ManualResetEvent stopped = new(false);
         ManualResetEvent sweepStopped = new(false);
         bool disposing = _timer.Dispose(stopped) & _sweepTimer.Dispose(sweepStopped);
-        if (disposing && WaitHandle.WaitAll([stopped, sweepStopped], DisposeWaitMs))
+        // One handle at a time: this runs on an STA thread, where WaitAll is not supported.
+        long started = _timeProvider.GetTimestamp();
+        if (disposing
+            && stopped.WaitOne(DisposeWaitMs)
+            && sweepStopped.WaitOne(Remaining(started)))
         {
             stopped.Dispose();
             sweepStopped.Dispose();
             _shell.Dispose();
         }
     }
+
+    private int Remaining(long started) =>
+        (int)Math.Max(0, DisposeWaitMs - _timeProvider.GetElapsedTime(started).TotalMilliseconds);
 
     private void SetRules(IReadOnlyList<DesktopPinRule> rules, bool load)
     {

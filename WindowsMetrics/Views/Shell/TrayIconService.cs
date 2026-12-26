@@ -36,7 +36,18 @@ public sealed class TrayIconService : IDisposable
             ContextMenuStrip = _menu.Menu,
             Visible = true
         };
-        _notifyIcon.MouseDoubleClick += (_, _) => ShowWindow();
+        // A double-click also brings the main window back, the only way to do so once it is hidden. Its first
+        // click has already opened the settings, so they are brought to the front again afterwards.
+        _notifyIcon.MouseClick += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left) OnUiThread(settings.Open);
+        };
+        _notifyIcon.MouseDoubleClick += (_, e) =>
+        {
+            if (e.Button != MouseButtons.Left) return;
+            ShowWindow();
+            OnUiThread(settings.Open);
+        };
         features.NotificationRequested += OnNotificationRequested;
     }
 

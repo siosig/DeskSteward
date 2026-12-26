@@ -23,6 +23,19 @@ public sealed class DesktopPinServiceTests : IDisposable
         _service = new DesktopPinService(_shell, new DesktopPinRecordStore(_directory), Foreground);
     }
 
+    // The app disposes it on the feature thread, which is STA; waiting for several handles at once throws there.
+    [Fact]
+    public void Dispose_OnAnStaThread_DoesNotThrow()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() => failure = Record.Exception(_service.Dispose));
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(failure);
+    }
+
     public void Dispose()
     {
         _providerGate.Set();
