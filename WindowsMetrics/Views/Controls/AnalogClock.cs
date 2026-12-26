@@ -9,9 +9,9 @@ public class AnalogClock : FrameworkElement
 {
     private static readonly Pen RimPen = CreatePen(0x40, Colors.White, 3);
     private static readonly Pen TickPen = CreatePen(0x60, Colors.White, 3);
-    private static readonly Pen HourPen = CreatePen(0x70, Colors.White, 6);
-    private static readonly Pen MinutePen = CreatePen(0x60, Colors.White, 4);
-    private static readonly Pen SecondPen = CreatePen(0x90, Color.FromRgb(0x60, 0xCD, 0xFF), 2);
+    private static readonly Pen HourPen = CreatePen(0xC0, Color.FromRgb(0x2F, 0x6B, 0xFF), 6);
+    private static readonly Pen MinutePen = CreatePen(0xC0, Color.FromRgb(0xFF, 0x45, 0x45), 4);
+    private static readonly Pen SecondPen = CreatePen(0x90, Colors.White, 2);
 
     private TimeOnly _time;
 
