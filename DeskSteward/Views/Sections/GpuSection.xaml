@@ -28,7 +28,7 @@
             </StackPanel>
             <ctl:TrendGraph Height="24" Margin="0,2,0,0"
                             Revision="{Binding TrendRevision}"
-                            AutomationProperties.Name="GPU usage trend">
+                            AutomationProperties.Name="{x:Static loc:UiStrings.Trend_GpuUsage}">
                 <ctl:TrendGraph.Lines>
                     <ctl:TrendLine Buffer="{Binding UsageTrend}" Stroke="{StaticResource UsageTrendBrush}"/>
                 </ctl:TrendGraph.Lines>

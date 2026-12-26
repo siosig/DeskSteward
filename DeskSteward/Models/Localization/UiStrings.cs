@@ -294,6 +294,10 @@ internal static class UiStrings
     public static string Connection_Connecting => Get(nameof(Connection_Connecting));
     public static string Connection_Offline => Get(nameof(Connection_Offline));
     public static string VirtualDesktop_DefaultName => Get(nameof(VirtualDesktop_DefaultName));
+    public static string Trend_CpuUsage => Get(nameof(Trend_CpuUsage));
+    public static string Trend_GpuUsage => Get(nameof(Trend_GpuUsage));
+    public static string Trend_MemoryUsage => Get(nameof(Trend_MemoryUsage));
+    public static string Trend_MotherboardTemperature => Get(nameof(Trend_MotherboardTemperature));
 
     private static string Get(string name) => ResourceManager.GetString(name, CultureInfo.CurrentUICulture) ?? name;
 }

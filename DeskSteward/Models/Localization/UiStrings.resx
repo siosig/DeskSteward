@@ -819,4 +819,8 @@
   <data name="Connection_Connecting" xml:space="preserve"><value>{0}: connecting...</value></data>
   <data name="Connection_Offline" xml:space="preserve"><value>{0}: offline since {1:HH:mm:ss}{2}</value></data>
   <data name="VirtualDesktop_DefaultName" xml:space="preserve"><value>Desktop {0}</value></data>
+  <data name="Trend_CpuUsage" xml:space="preserve"><value>CPU usage trend</value></data>
+  <data name="Trend_GpuUsage" xml:space="preserve"><value>GPU usage trend</value></data>
+  <data name="Trend_MemoryUsage" xml:space="preserve"><value>Memory usage trend</value></data>
+  <data name="Trend_MotherboardTemperature" xml:space="preserve"><value>Motherboard temperature trend</value></data>
 </root>

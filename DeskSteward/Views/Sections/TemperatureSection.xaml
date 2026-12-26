@@ -61,7 +61,7 @@
             </StackPanel>
             <ctl:TrendGraph Height="48" Margin="0,4,0,0"
                             Revision="{Binding TrendRevision}"
-                            AutomationProperties.Name="Motherboard temperature trend">
+                            AutomationProperties.Name="{x:Static loc:UiStrings.Trend_MotherboardTemperature}">
                 <ctl:TrendGraph.Lines>
                     <ctl:TrendLine Buffer="{Binding Trends.BoardSys}" Stroke="{StaticResource BoardSysBrush}"/>
                     <ctl:TrendLine Buffer="{Binding Trends.BoardCpu}" Stroke="{StaticResource BoardCpuBrush}"/>

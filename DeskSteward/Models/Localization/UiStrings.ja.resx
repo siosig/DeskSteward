@@ -819,4 +819,8 @@
   <data name="Connection_Connecting" xml:space="preserve"><value>{0}: 接続しています...</value></data>
   <data name="Connection_Offline" xml:space="preserve"><value>{0}: {1:HH:mm:ss} から切断{2}</value></data>
   <data name="VirtualDesktop_DefaultName" xml:space="preserve"><value>デスクトップ {0}</value></data>
+  <data name="Trend_CpuUsage" xml:space="preserve"><value>CPU 使用率の推移</value></data>
+  <data name="Trend_GpuUsage" xml:space="preserve"><value>GPU 使用率の推移</value></data>
+  <data name="Trend_MemoryUsage" xml:space="preserve"><value>メモリ使用率の推移</value></data>
+  <data name="Trend_MotherboardTemperature" xml:space="preserve"><value>マザーボード温度の推移</value></data>
 </root>
