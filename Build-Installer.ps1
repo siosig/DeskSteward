@@ -1,11 +1,11 @@
 #requires -Version 7
 <#
 .SYNOPSIS
-  Publishes WindowsMetrics framework-dependent and packages it into a per-user MSI.
+  Publishes DeskSteward framework-dependent and packages it into a per-user MSI.
 .PARAMETER AcceptWixEula
   You accept the WiX v7 OSMF EULA (https://docs.firegiant.com/wix/osmf/) for this run only.
 .OUTPUTS
-  artifacts/installer/WindowsMetrics-<version>-x64.msi
+  artifacts/installer/DeskSteward-<version>-x64.msi
 #>
 [CmdletBinding()]
 param(
@@ -18,7 +18,7 @@ $root = $PSScriptRoot
 $publishDir = Join-Path $root 'artifacts/publish-fdd'
 $buildDir = Join-Path $root 'artifacts/build-fdd'
 $outDir = Join-Path $root 'artifacts/installer'
-$csproj = Join-Path $root 'WindowsMetrics/WindowsMetrics.csproj'
+$csproj = Join-Path $root 'DeskSteward/DeskSteward.csproj'
 
 $version = ([xml](Get-Content $csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
 
@@ -32,7 +32,7 @@ dotnet publish $csproj -c $Configuration -o $publishDir `
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
 
 # A leftover MSI must never pass for this build's output (seen once: build succeeded, old MSI stayed).
-$msi = Join-Path $outDir "WindowsMetrics-$version-x64.msi"
+$msi = Join-Path $outDir "DeskSteward-$version-x64.msi"
 if (Test-Path $msi) { Remove-Item $msi -Force }
 
 # @(...) keeps a one-element result an array; splatting a string would pass it character by character.

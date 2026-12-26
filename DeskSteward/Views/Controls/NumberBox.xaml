@@ -1,0 +1,6 @@
+<UserControl x:Class="DeskSteward.Views.Controls.NumberBox"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="False">
+    <TextBox x:Name="Input" PreviewKeyDown="Input_PreviewKeyDown" LostFocus="Input_LostFocus"/>
+</UserControl>

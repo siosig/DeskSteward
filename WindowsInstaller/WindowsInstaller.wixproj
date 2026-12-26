@@ -1,14 +1,14 @@
 <Project Sdk="WixToolset.Sdk/7.0.1">
 
   <!--
-    Per-user MSI for the framework-dependent WindowsMetrics build.
+    Per-user MSI for the framework-dependent DeskSteward build.
     The app is published by Build-Installer.ps1 (PublishSelfContained=false) into
     artifacts/publish-fdd; this project only packages that directory.
     The MSI refuses to install when the .NET 11 Desktop Runtime (x64) is missing.
   -->
   <PropertyGroup>
-    <OutputName>WindowsMetrics-$(ProductVersion)-x64</OutputName>
-    <ProductVersion Condition="'$(ProductVersion)' == ''">2.2.1</ProductVersion>
+    <OutputName>DeskSteward-$(ProductVersion)-x64</OutputName>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">3.0.0</ProductVersion>
     <PublishDir Condition="'$(PublishDir)' == ''">$(MSBuildThisFileDirectory)..\artifacts\publish-fdd\</PublishDir>
     <InstallerPlatform>x64</InstallerPlatform>
     <DefineConstants>$(DefineConstants);ProductVersion=$(ProductVersion);PublishDir=$(PublishDir)</DefineConstants>

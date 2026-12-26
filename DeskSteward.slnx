@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="DeskSteward.Tests/DeskSteward.Tests.csproj" />
+  <Project Path="DeskSteward/DeskSteward.csproj" />
+</Solution>

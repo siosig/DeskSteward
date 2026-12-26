@@ -1,0 +1,34 @@
+<UserControl x:Class="DeskSteward.Views.Sections.CalendarSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:DeskSteward.Views.Controls">
+    <Border CornerRadius="8" Background="#08FFFFFF" BorderBrush="#12FFFFFF"
+            BorderThickness="1" Padding="10,8" Margin="6,3">
+        <StackPanel>
+            <!-- Header: month navigation -->
+            <Grid Margin="0,0,0,4">
+                <Button x:Name="PrevBtn" Content="◀" Click="PrevBtn_Click"
+                        HorizontalAlignment="Left" Width="20" Height="18"
+                        Background="Transparent" BorderThickness="0"
+                        Foreground="#80FFFFFF" FontSize="10" Cursor="Hand"/>
+                <TextBlock x:Name="MonthLabel" HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Foreground="White"/>
+                <Button x:Name="NextBtn" Content="▶" Click="NextBtn_Click"
+                        HorizontalAlignment="Right" Width="20" Height="18"
+                        Background="Transparent" BorderThickness="0"
+                        Foreground="#80FFFFFF" FontSize="10" Cursor="Hand"/>
+            </Grid>
+            <Grid>
+                <!-- Declared first so it renders behind the dates -->
+                <controls:AnalogClock x:Name="Clock" IsHitTestVisible="False"/>
+                <StackPanel>
+                    <!-- Day-of-week header -->
+                    <Grid x:Name="DowHeader" Margin="0,0,0,2"/>
+                    <!-- Date grid -->
+                    <Grid x:Name="DaysGrid"/>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </Border>
+</UserControl>

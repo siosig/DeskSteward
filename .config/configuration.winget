@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/configuration-dsc-schema/0.2
 #
-# Installs and configures the two local metrics providers WindowsMetrics polls:
+# Installs and configures the two local metrics providers DeskSteward polls:
 # windows_exporter (as a Windows service) and LibreHardwareMonitor (its remote
 # web server, auto-started at logon under the current user). Apply with:
 #
@@ -8,8 +8,7 @@
 #   winget configure test     -f .config/configuration.winget
 #   winget configure          -f .config/configuration.winget --accept-configuration-agreements
 #
-# See specs/004-windowsmetrics-github-publish/contracts/winget-configuration.md
-# for the full contract this file implements, and README.md's "Manual setup"
+# See README.md's "Manual setup"
 # section for the equivalent steps if winget configure is unavailable.
 properties:
   configurationVersion: 0.2.0

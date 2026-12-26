@@ -1,0 +1,27 @@
+using System.Globalization;
+using System.Windows.Controls;
+using System.Windows.Threading;
+
+namespace DeskSteward.Views.Sections;
+
+public partial class DateTimeSection : UserControl
+{
+    private readonly DispatcherTimer _timer;
+
+    public DateTimeSection()
+    {
+        InitializeComponent();
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _timer.Tick += (_, _) => UpdateTime();
+        _timer.Start();
+        UpdateTime();
+    }
+
+    public void StartTimer() => _timer.Start();
+    public void StopTimer() => _timer.Stop();
+
+    private void UpdateTime()
+    {
+        LocalTime.Text = DateTime.Now.ToString("yyyy-MM-dd  HH:mm:ss", CultureInfo.CurrentCulture);
+    }
+}

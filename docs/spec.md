@@ -1,334 +1,361 @@
 ---
-description: "WindowsMetrics の利用者向けの仕様（表示セクション・タイトルバー・トレイ・設定画面・IME の印と背景画像・電源モード・プロセス優先度・全デスクトップ表示・起動アプリ・ホットキー・/powertoggle・取得先・配布物・保存先・ログ）。挙動や既定値、設定値の値域を確かめる作業のときに読む。"
-updated: 2026-12-26
+description: "User-facing specification of DeskSteward (display sections, title bar, tray, settings window, IME indicator and background image, power mode, process priority, all desktops, startup apps, hotkeys, /powertoggle, metric sources, deliverables, storage, legacy data import, display language, logs). Read it when checking behavior, defaults, or the valid ranges of settings."
+updated: 2026-12-27
 ---
 
-# WindowsMetrics 仕様
+# DeskSteward Specification
 
-## 概要
+## Overview
 
-WindowsMetrics は、Windows のシステムメトリクス（CPU・メモリ・GPU・ディスク・ネットワーク・温度）を常時表示する WPF のデスクトップウィジェットである。メトリクスは windows_exporter と LibreHardwareMonitor が公開する Prometheus 形式のエンドポイントを定期的に取得して表示する。あわせて、日本語 IME の状態の印と背景画像、電源モードの切り替え、プロセス優先度の適用、全デスクトップ表示の適用、起動アプリ、グローバルホットキーの機能を持つ（以下「統合した機能」）。
+DeskSteward is a WPF desktop widget that continuously shows Windows system metrics (CPU, memory, GPU, disk, network, temperature). It periodically scrapes the Prometheus-format endpoints exposed by windows_exporter and LibreHardwareMonitor and displays the values. It also provides a Japanese IME state indicator and background image, power mode switching, process priority rules, show-on-all-desktops rules, startup apps, and global hotkeys (the "integrated features" below).
 
-- 対象 OS: Windows 11 x64
-- 対象 CPU: x86-64-v2 以上（Windows 11 の要件を満たす PC は該当する）
-- ランタイム: .NET 11（自己完結。別途のインストールは不要）
-- 権限: 管理者権限なしで導入・実行できる。管理者権限が必要な対象の操作は失敗として表示し、昇格は要求しない
-- 表示言語: 統合した機能の画面の文言は、表示言語が日本語なら日本語、それ以外は英語にする。ログは常に英語
+- Target OS: Windows 11 x64
+- Target CPU: x86-64-v2 or later (any PC that meets the Windows 11 requirements qualifies)
+- Runtime: .NET 11 (self-contained; no separate installation)
+- Privileges: installs and runs without administrator rights. Operations on targets that require administrator rights are shown as failures, and elevation is never requested
+- Display language: on-screen text (main window, all tray items, settings window, dialogs, notifications, and display names of internal commands) is Japanese when the Windows display language is Japanese, and English otherwise. The language is determined at startup, and a change takes effect at the next start. Proper nouns, units, technical names, and text entered by the user are not translated. Logs are always in English. Installer messages are in English
 
-統合した機能のうち自動で動くもの（IME の印・背景画像・プロセス優先度の監視・全デスクトップ表示の適用・起動アプリ・ホットキー）は、初期状態ですべて無効である。設定画面で機能ごとに有効にする。無効な機能は、キーボードの監視や定期的な監視を行わない。電源モードの切り替え（トレイ・`/powertoggle`）は常に使える。
+The integrated features that run automatically (IME indicator, background image, process priority monitoring, applying show-on-all-desktops rules, startup apps, hotkeys) are all disabled initially. Each one is enabled in the settings window. A disabled feature performs no keyboard monitoring or periodic monitoring. Power mode switching (tray and `/powertoggle`) is always available.
 
-## 機能一覧
+## Features
 
-### 表示セクション
+### Display sections
 
-メインウィンドウは次のセクションを上から順に並べる（`MainWindow.xaml`）。
+The main window lays out the following sections from top to bottom (`MainWindow.xaml`).
 
-| セクション | 内容 |
+| Section | Content |
 | --- | --- |
-| 日時 | 現在の日時（`DateTimeSection`） |
-| カレンダー | 月送りができるカレンダー。見出しのクリックで開閉する。曜日と日付の背面に秒針付きのアナログ時計を薄く表示する（`AnalogClock`）。視認できるように、時針は青、分針は赤で文字盤より濃く描き、秒針は白にする。日付が変わると「今日」の強調を移し、当月を表示していた場合は新しい月へ追従する（`CalendarSection`） |
-| メモリ | 物理メモリとページファイルの使用量・合計・使用率（`MemorySection`） |
-| プロセスメモリ | メモリ温度の最小・最大・平均と、メモリ使用量の上位プロセス（`ProcessMemorySection`） |
-| CPU | 温度・使用率、最小・最大・平均温度、C1・C2・C3・DPC・割り込みの比率、CPU 使用率の上位プロセス（`CpuSection`） |
-| GPU | 温度・使用率、最小・最大・平均温度、GPU 使用率の上位プロセス（`GpuSection`） |
-| 温度 | マザーボード各部（SYS・CPU・MOS・PCH・Sock・PCIe・M2）の温度（`TemperatureSection`） |
-| ディスク | ドライブごとの温度・読み書き速度・IOPS・使用率（`DiskSection`） |
-| ネットワーク（合計） | インターフェース名と受信・送信速度、トレンドのグラフ（`NetworkTotalSection`） |
-| ネットワーク（プロセス別） | 送受信量の上位プロセス（`NetworkProcessSection`） |
+| Date and time | Current date and time (`DateTimeSection`). The heading is `📅 Date & time` (`📅 日付と時刻` in the Japanese UI) |
+| Calendar | Calendar with month navigation. Clicking the heading expands or collapses it. A faint analog clock with a second hand is drawn behind the weekdays and dates (`AnalogClock`). For legibility, the hour hand is blue and the minute hand red, both drawn darker than the dial, and the second hand is white. When the date changes, the "today" highlight moves, and if the current month was shown, the calendar follows to the new month (`CalendarSection`). Weekdays are `Su` to `Sa` (`日` to `土` in the Japanese UI) |
+| Memory | Used, total, and usage percentage of physical memory and the pagefile (`MemorySection`) |
+| Process memory | Minimum, maximum, and average memory temperature, and the top processes by memory usage (`ProcessMemorySection`) |
+| CPU | Temperature, usage, minimum, maximum, and average temperature, the C1, C2, C3, DPC, and interrupt ratios, and the top processes by CPU usage (`CpuSection`) |
+| GPU | Temperature, usage, minimum, maximum, and average temperature, and the top processes by GPU usage (`GpuSection`) |
+| Temperature | Temperatures of motherboard parts (SYS, CPU, MOS, PCH, Sock, PCIe, M2) (`TemperatureSection`) |
+| Disk | Temperature, read and write speed, IOPS, and usage of each drive (`DiskSection`) |
+| Network (total) | Interface name, receive and send speed, and a trend graph (`NetworkTotalSection`) |
+| Network (per process) | Top processes by traffic (`NetworkProcessSection`) |
 
-統合した機能の失敗は、メトリクスの表示を止めない。メインウィンドウを閉じて隠しても、統合した機能は動き続ける。
+Fixed headings and labels follow the display language. `CPU:`, `GPU:`, `C1` to `C3`, `DPC`, `Int`, and the names of motherboard parts are not translated.
 
-### タイトルバー
-
-接続状態の丸印とアプリ名の右に、現在の仮想デスクトップの名前を表示する。切り替えには 500 ms 以内に追従する。名前を付けていないデスクトップは、並び順の番号で `デスクトップ N` と表示する。長い名前は末尾を省略し、ツールチップで全体を示す。名前を特定できないときは表示しない。右上の ⚙ は設定画面を開く。
-
-### トレイアイコン
-
-`TrayIconService` が通知領域にアイコン（ツールチップは `WindowsMetrics`）を表示する。
-
-| 順 | 右クリックメニューの項目 | 動作 |
+| Where used | Japanese UI | English UI |
 | --- | --- | --- |
-| 1 | 表示切替 | IME の印の表示を切り替える。チェックで状態を示す |
-| 2 | 背景画像表示切替 | 背景画像の表示を切り替える。チェックで状態を示す |
-| 3 | 区切り | |
-| 4 | 電源モード | 「最適な電力効率」「バランス」「最適なパフォーマンス」のサブメニュー。今のモードにチェックを付ける。選ぶと切り替えて通知する |
-| 5 | ホットキー | トレイ表示を有効にした、無効でない項目を一覧にし、選ぶと実行する。該当が無いか、ホットキーの機能が無効、または移植元の Kuroko が常駐中なら項目を隠す。名前が無い項目は `(無題)` と表示する |
-| 6 | 区切り | |
-| 7 | `Settings` | 設定画面を開く。メインウィンドウは表示しない |
-| 8 | 区切り | |
-| 9 | `Exit` | アプリを終了する |
+| Memory | `メモリ:`, `ページファイル:` | `Memory:`, `Pagefile:` |
+| Process memory | `m: メモリ` | `m: Memory` |
+| Minimum, maximum, and average temperature | `最小`, `最大`, `平均` | `min`, `max`, `avg` |
+| Motherboard temperature | `マザー:` | `Mother:` |
+| Network | `通信:`, `N: ネットワーク` | `Net:`, `N: Network` |
 
-- `Settings` と `Exit` は英語の表記にする。ほかの項目は表示言語に従う。上の表は日本語の表示である。
-- 左クリックは設定画面を開く。ダブルクリックはメインウィンドウを表示したうえで、設定画面を前面に開く。
-- ウィンドウの閉じるボタンは終了せず、ウィンドウを隠す（`MainWindow.CloseBtn_Click`）。
-- `Exit` はアイコンとウィンドウをすぐに消し、設定画面を閉じ、統合した機能の停止（最大 5 秒）、メトリクス取得の停止（最大 5 秒）、ログの書き出しを終えてからプロセスを終える。その間に起動すると、二重起動と判定される。
-- 通知は、題名を `WindowsMetrics` とするバルーンで表示する。
+A failure in an integrated feature does not stop the metrics display. The integrated features keep running while the main window is closed and hidden.
 
-### 設定画面
+### Title bar
 
-⚙ とトレイの `Settings` は、同じ設定画面（題名は「WindowsMetrics 設定」）を開く。開いていれば前面に出し、モーダルにしない。画面の下に `OK`・キャンセル・適用のボタンを置く。`OK` は適用して閉じ、キャンセルと閉じるボタンは変更を捨てて閉じる。適用中は 3 つのボタンを無効にする。
+The name of the current virtual desktop is shown to the right of the connection status dot and the app name. It follows a desktop switch within 500 ms. An unnamed desktop is shown by its position number as `Desktop N` (`デスクトップ N` in the Japanese UI). A long name is truncated at the end, and a tooltip shows the full name. Nothing is shown when the name cannot be determined. The ⚙ button at the top right opens the settings window.
 
-| タブ | 項目 |
-| --- | --- |
-| フォント | フォント名とサイズ（8〜24）。選ぶとその場で保存して反映する。キャンセルでは戻らない |
-| 全般 | 印の表示・サイズ・不透明度（刻み 0.05）・X と Y のオフセット・IME ON の文字・IME OFF の文字。背景画像の表示・サイズ・不透明度・画像ファイル（参照・クリア）・既定の位置に戻す・ドラッグの説明。ログレベル（6 段階） |
-| 優先度ルール | 機能の有効・無効、ルールの一覧（プロセス名・優先度・E-Core 限定・有効）、監視の間隔、拒否の回数の警告 |
-| 全デスクトップ表示 | 機能の有効・無効、ルールの一覧（プロセス名・有効・状態）、使えない理由 |
-| 起動アプリ | 機能の有効・無効、一覧（プログラム・有効・配置・結果） |
-| ホットキー | 機能の有効・無効、一覧（キー・動作・コメント）。動作の列はツールチップで全文を示す |
+### Tray icon
 
-- 一覧の有効の列は、有効なら `○`、無効なら空にする。状態と結果の列は、無効な項目では `—` にする。
-- 失敗した行と、権限が足りないルールの行は、背景の色を変える。
-- 移植元の Kuroko が起動しているときは、画面の上に警告の帯を表示する（「Kuroko との同時起動」）。
-- 保存に失敗したら、値は実行中だけ有効にして、バルーンで知らせる。
-- 数値の欄は、上下キーで刻みだけ動かし、フォーカスを外すか Enter を押すと値域に丸める。数値でなければ元の値に戻す。
+`TrayIconService` shows an icon in the notification area (the tooltip is `DeskSteward`).
 
-カレンダーの開閉状態も保存する。ウィンドウの位置と幅は、アプリの終了処理（`Shutdown` に伴うウィンドウの `Closing`）で保存する。閉じるボタンはウィンドウを隠すだけなので保存しない。起動時にこれらを復元する。
-
-## IME の印と背景画像
-
-印はマウスカーソルの近くに出る小さな目印、背景画像は画面の隅に出る別の画像である。2 つは独立していて、片方の設定はもう片方に影響しない。
-
-| 対象 | 表示する条件 |
-| --- | --- |
-| 印 | 入力言語が日本語で、IME が ON で、印の表示が有効 |
-| 背景画像 | 入力言語が日本語で、IME が ON で、背景画像の表示が有効 |
-
-IME が OFF か、入力の状態が日本語でなければ、どちらも隠す。印の文字は IME ON の文字（既定 `あ`、1〜8 文字）である。IME OFF の文字（既定 `A`）は保存するだけで、描画に使わない。
-
-| 印の項目 | 既定 | 値域 |
+| Order | Right-click menu item | Behavior |
 | --- | --- | --- |
-| X・Y のオフセット（カーソル位置から、論理 px） | 15・15 | ±1000000。画面の外に出る場合は描画時に位置を直す |
-| サイズ（一辺、論理 px） | 34 | 20〜100 |
-| 不透明度 | 0.9 | 0.10〜1.00 |
+| 1 | `Toggle indicator` | Toggles the IME indicator. A check mark shows the state |
+| 2 | `Toggle background image` | Toggles the background image. A check mark shows the state |
+| 3 | Separator | |
+| 4 | `Power mode` | Submenu with `Best power efficiency`, `Balanced`, and `Best performance`. The current mode is checked. Selecting one switches the mode and shows a notification |
+| 5 | `Hotkeys` | Lists the entries that have tray display enabled and are not disabled; selecting one runs it. The item is hidden when there are none, when the hotkey feature is disabled, or while the predecessor app Kuroko is running. An entry without a name is shown as `(Untitled)` |
+| 6 | Separator | |
+| 7 | `Settings` | Opens the settings window. The main window is not shown |
+| 8 | Separator | |
+| 9 | `Exit` | Exits the app |
 
-印の背景色は Windows の電源モードに従う。読めなければ「バランス」とみなす。
+- Item names follow the display language. The table above shows the English UI; `Settings` and `Exit` are `設定` and `終了` in the Japanese UI.
+- A left click opens the settings window. A double click shows the main window and then opens the settings window in front.
+- The close button of the window does not exit; it hides the window (`MainWindow.CloseBtn_Click`).
+- `Exit` immediately removes the icon and the window, closes the settings window, stops the integrated features (up to 5 seconds), stops metrics scraping (up to 5 seconds), flushes the logs, and then ends the process. A launch during that time is treated as a second instance.
+- Notifications are shown as balloons titled `DeskSteward`.
 
-| 電源モード | 色 |
+### Settings window
+
+The ⚙ button and `Settings` in the tray open the same settings window (titled `DeskSteward Settings`, or `DeskSteward 設定` in the Japanese UI). If it is already open, it is brought to the front, and it is not modal. The `OK`, `Cancel`, and `Apply` buttons are at the bottom. `OK` applies and closes; `Cancel` and the close button discard the changes and close. All three buttons are disabled while changes are being applied.
+
+| Tab | Items |
 | --- | --- |
-| 最適な電力効率 | 青（`#3B82F6`） |
-| バランス | 赤（`#EF4444`） |
-| 最適なパフォーマンス | 黄（`#EAB308`） |
+| `Font` | Font name and size (8 to 24). A selection is saved and applied immediately. `Cancel` does not revert it |
+| `General` | Indicator visibility, size, opacity (step 0.05), X and Y offsets, IME ON text, and IME OFF text. Background image visibility, size, opacity, image file (browse and clear), reset to the default position, and a note about dragging. Log level (6 levels) |
+| `Priority rules` | Feature on/off, rule list (process name, priority, E-cores only, enabled), polling interval, warning about denied attempts |
+| `All desktops` | Feature on/off, rule list (process name, enabled, status), reason why it is unavailable |
+| `Startup apps` | Feature on/off, list (program, enabled, placement, result) |
+| `Hotkeys` | Feature on/off, list (key, action, comment). A tooltip in the action column shows the full text |
 
-| 背景画像の項目 | 既定 | 値域 |
+- The enabled column of a list shows `○` when enabled and is empty when disabled. The status and result columns show `—` for disabled entries.
+- Failed rows and rows of rules that lack privileges have a different background color.
+- While the predecessor app Kuroko is running, a warning banner is shown at the top of the window (see "Running alongside Kuroko").
+- If saving fails, the values stay in effect only while the app is running, and a balloon reports it.
+- Numeric fields change by one step with the up and down keys, and are clamped to the valid range when focus leaves the field or Enter is pressed. A value that is not a number reverts to the previous one.
+
+The expanded or collapsed state of the calendar is also saved. The window position and width are saved during application shutdown (the window's `Closing` triggered by `Shutdown`). The close button only hides the window, so nothing is saved then. These are restored at startup.
+
+## IME indicator and background image
+
+The indicator is a small mark that appears near the mouse cursor, and the background image is a separate image that appears in a corner of the screen. The two are independent; a setting of one does not affect the other.
+
+| Target | Display condition |
+| --- | --- |
+| Indicator | The input language is Japanese, the IME is ON, and the indicator is enabled |
+| Background image | The input language is Japanese, the IME is ON, and the background image is enabled |
+
+Both are hidden when the IME is OFF or the input state is not Japanese. The indicator text is the IME ON text (default `あ`, 1 to 8 characters). The IME OFF text (default `A`) is only saved and is not used for drawing.
+
+| Indicator item | Default | Valid range |
 | --- | --- | --- |
-| サイズ（一辺、論理 px。表示するモニターの DPI で拡大する） | 128 | 32〜512 |
-| 不透明度 | 1.0 | 0.10〜1.00 |
-| 画像ファイル（PNG の絶対パス） | 空（同梱の画像） | — |
+| X and Y offsets (logical px from the cursor position) | 15, 15 | ±1000000. If the indicator would leave the screen, its position is corrected when drawn |
+| Size (side length, logical px) | 34 | 20 to 100 |
+| Opacity | 0.9 | 0.10 to 1.00 |
 
-- 画像は、縦横比を保って正方形の中に収めて描く。指定のファイルが読めなければ同梱の画像を使い、同梱の画像も読めなければ何も出さない。
-- 一度も動かしていない画像は、主モニターの作業領域の右上に、右と上から 16 論理 px 離して置く。
-- Ctrl を押している間だけマウスの入力を受け、左ボタンでドラッグして移動できる。それ以外は下のウィンドウへ入力を通す。
-- ボタンを離した位置で確定し、作業領域からはみ出す場合は内側へ動かす。位置は、モニターの識別子・基準の角・角からの距離（0〜100000 論理 px）として保存し、再起動後も保つ。
-- 保存したモニターが無ければ主モニターに表示し、保存した位置は書き換えない。
-- 「既定の位置に戻す」を押して適用すると、動かしていない状態に戻る。
+The background color of the indicator follows the Windows power mode. If the mode cannot be read, it is treated as `Balanced`.
 
-## 電源モード
+| Power mode | Color |
+| --- | --- |
+| `Best power efficiency` | Blue (`#3B82F6`) |
+| `Balanced` | Red (`#EF4444`) |
+| `Best performance` | Yellow (`#EAB308`) |
 
-対象は Windows の電源モードの「最適な電力効率」「バランス」「最適なパフォーマンス」の 3 つである。
+| Background image item | Default | Valid range |
+| --- | --- | --- |
+| Size (side length, logical px; scaled by the DPI of the monitor it is shown on) | 128 | 32 to 512 |
+| Opacity | 1.0 | 0.10 to 1.00 |
+| Image file (absolute path of a PNG) | Empty (bundled image) | — |
 
-- 切り替えの操作は「最適な電力効率」と「バランス」を交互にする。今が「最適なパフォーマンス」なら「バランス」にする。
-- 切り替える前に、今のモードをバックアップに保存する。次の起動でバックアップが残っていれば、そのモードに戻して消す。異常終了の後にモードが変わったままになるのを防ぐためである。
-- 正常に終了するとバックアップを消す。
-- 経路は、トレイのサブメニュー、ホットキーの内部コマンド、`/powertoggle` の 3 つである。常駐中の切り替えは「電源モード: <名前>」のバルーンで知らせる。
+- The image is drawn to fit inside a square while keeping its aspect ratio. If the specified file cannot be read, the bundled image is used; if that cannot be read either, nothing is shown.
+- An image that has never been moved is placed at the top right of the work area of the primary monitor, 16 logical px from the right and top edges.
+- It accepts mouse input only while Ctrl is held, and can then be moved by dragging with the left button. Otherwise input passes through to the windows below.
+- The position is fixed where the button is released, and is moved inward if it would extend beyond the work area. It is saved as the monitor identifier, the reference corner, and the distance from that corner (0 to 100000 logical px), and is kept across restarts.
+- If the saved monitor does not exist, the image is shown on the primary monitor, and the saved position is not rewritten.
+- Pressing `Reset to default position` and applying returns it to the never-moved state.
 
-## プロセス優先度
+## Power mode
 
-指定した名前のプロセスを一定の間隔で監視し、優先度を自動で変える。機能を有効にし、有効なルールが 1 件以上あるときだけ監視する。
+The three Windows power modes are covered: `Best power efficiency`, `Balanced`, and `Best performance`.
 
-| 項目 | 内容 | 既定 | 値域 |
+- The switch operation alternates between `Best power efficiency` and `Balanced`. If the current mode is `Best performance`, it switches to `Balanced`.
+- Before switching, the current mode is saved as a backup. If a backup remains at the next start, that mode is restored and the backup is deleted. This prevents the mode from staying changed after an abnormal exit.
+- A normal exit deletes the backup.
+- There are three routes: the tray submenu, the internal commands of hotkeys, and `/powertoggle`. A switch made while the app is resident is reported with the balloon `Power mode: <name>`.
+
+## Process priority
+
+Processes with the specified names are monitored at a fixed interval, and their priority is changed automatically. Monitoring runs only when the feature is enabled and there is at least one enabled rule.
+
+| Item | Description | Default | Valid range |
 | --- | --- | --- | --- |
-| ルールの件数 | | なし | 30 件まで |
-| 監視の間隔（秒） | | 1 | 1〜1800 |
-| プロセス名 | 末尾の `.exe` は除いて照合する | なし | 空は不可 |
-| 優先度 | `Idle`・`BelowNormal`・`Normal`・`AboveNormal`・`High`・`Realtime` | `Normal` | 6 段階 |
-| 有効 | | 有効 | |
-| E-Core 限定 | 対象を E コアだけで動かす。E コアが無い CPU では制限しない | 無効 | |
-| 最大バックオフ指数 | 適用に失敗し続けるときの指数バックオフの上限 | 6 | 0〜10 |
+| Number of rules | | None | Up to 30 |
+| Polling interval (seconds) | | 1 | 1 to 1800 |
+| Process name | Matched without the trailing `.exe` | None | Must not be empty |
+| Priority | `Idle`, `BelowNormal`, `Normal`, `AboveNormal`, `High`, `Realtime` | `Normal` | 6 levels |
+| Enabled | | Enabled | |
+| E-cores only | Runs the target only on E-cores. No restriction on CPUs without E-cores | Disabled | |
+| Max backoff exponent | Upper limit of the exponential backoff while applying keeps failing | 6 | 0 to 10 |
 
-管理者権限が無くて操作できないプロセスのルールは、一覧で色を変え、拒否の回数を表示する。
+Rules for processes that cannot be operated without administrator rights are shown in a different color in the list, with the number of denied attempts.
 
-## 全デスクトップ表示
+## All desktops
 
-プロセス名で指定したアプリに、仮想デスクトップの「すべてのデスクトップに表示する」を自動で適用する。対象は通常のデスクトップアプリだけで、Microsoft Store（UWP）アプリは対象外である。
+The virtual desktop option "show on all desktops" is applied automatically to apps specified by process name. Only regular desktop apps are covered; Microsoft Store (UWP) apps are not.
 
-- ルールは 30 件まで。プロセス名の照合は、大文字と小文字、末尾の `.exe` を区別しない。空・重複・`ApplicationFrameHost` は登録できない。
-- 保存したときと起動したときに、表示中の対象ウィンドウすべてに適用する。起動時に適用できなかったルールは、100 ms から間隔を 2 倍にしながら、10 分の間隔の試行（起動から約 24 分後）まで再試行する。保存で有効なルールが増えたら、100 ms からやり直す。
-- 対象のウィンドウが前面に来たときにも適用する。失敗したら 200 ms と 400 ms の後に再試行する。
-- 適用はアプリ単位で、同じアプリが後で開くウィンドウにも効く。アプリの識別子が無いウィンドウは、ウィンドウごとに適用する。対象のフォーカス・位置・大きさ・表示状態は変えない。
-- 手動で解除した場合や Explorer の再起動で失われた場合は、ルールが有効な限り、次に前面に来たときに適用し直す。
-- ルールを削除するか無効にして保存すると、本アプリが適用した設定だけを解除する。機能を無効にした場合も同じである。適用の前に利用者が設定していたものは解除しない。
-- ウィンドウが隠れていて解除できない場合は記録を残し、前面が次に変わったときに再試行する。
-- アプリの終了とアンインストールでは解除しない。元に戻すには、先にルールを削除して保存する。
-- 状態の列は「未適用」「適用済み」「失敗（エラーコード）」を示し、無効なルールは `—` にする。
-- この機能は Windows が公開していない仕組みを使うので、Windows の更新で動かなくなる可能性がある。その場合は理由を表示してこの機能だけを止め、登録内容は保持する。
+- Up to 30 rules. Process names are matched ignoring case and the trailing `.exe`. Empty names, duplicates, and `ApplicationFrameHost` cannot be registered.
+- Rules are applied to all visible target windows when saved and at startup. A rule that could not be applied at startup is retried, doubling the interval from 100 ms, up to the attempt with a 10-minute interval (about 24 minutes after startup). If saving adds enabled rules, retrying starts again from 100 ms.
+- Rules are also applied when a target window comes to the foreground. On failure, it retries after 200 ms and 400 ms.
+- The setting is applied per app and also covers windows the same app opens later. A window without an app identifier is handled per window. The focus, position, size, and show state of the target are not changed.
+- If the setting is removed manually or lost due to an Explorer restart, it is applied again the next time the window comes to the foreground, as long as the rule is enabled.
+- When a rule is deleted or disabled and saved, only the setting applied by this app is removed. The same applies when the feature is disabled. A setting the user made before the rule was applied is not removed.
+- If removal is impossible because the window is hidden, a record is kept and removal is retried the next time the foreground changes.
+- Exiting or uninstalling the app does not remove the setting. To revert it, delete the rule and save first.
+- The status column shows `Not applied`, `Applied`, or `Failed (error code)`, and `—` for disabled rules.
+- This feature uses a mechanism that Windows does not publish, so a Windows update may stop it from working. In that case, only this feature is stopped with the reason displayed, and the registered rules are kept.
 
-## 起動アプリ
+## Startup apps
 
-本アプリの起動時に、登録したプログラムを起動し、保存した配置（仮想デスクトップ・座標・大きさ・表示状態）を適用する。一覧は 30 件まで。
+When this app starts, it launches the registered programs and applies the saved placement (virtual desktop, coordinates, size, show state). The list holds up to 30 entries.
 
-- 項目は `.exe` の絶対パス・引数・有効と配置を持つ。同じファイル名（大文字と小文字を区別しない）は重ねて登録できない。無効な項目は起動も配置もしない。
-- 起動は本アプリの起動時の 1 回だけである。設定画面で後から有効にしても、次の起動まで起動しない。
-- 昇格のダイアログは出さない。昇格が必要なプログラムは「管理者権限が必要」と表示する。
-- 対象が起動済みなら起動せず、配置だけを適用する。配置が無ければ「起動中のため省略」とする。1 件の失敗は他の項目に影響しない。
-- 配置の保存は、実行中の対象のウィンドウから、左から数えた仮想デスクトップの番号（1 始まり）・左上の座標・幅と高さ・表示状態（通常・最大化・最小化）を取る。隠れているウィンドウ（トレイに格納したものを含む）は取れない。
-- 配置の適用は、ウィンドウが現れた後に 1 秒間隔で最大 10 回試みる。目標に 5 秒間一致したら完了とする（枠の無いウィンドウと、仮想デスクトップを特定できない場合は 30 秒）。起動から 180 秒で待つのをやめる。
-- 保存した仮想デスクトップが無ければ、今のデスクトップに座標だけを適用して「座標のみ配置」とする。保存した矩形がどのモニターとも 32×32 px 以上重ならなければ、最も近いモニターの作業領域へ移す。入力のフォーカスは動かさない。
+- An entry has the absolute path of an `.exe`, arguments, an enabled flag, and a placement. The same file name (case-insensitive) cannot be registered twice. A disabled entry is neither launched nor placed.
+- Launching happens only once, when this app starts. An entry enabled later in the settings window is not launched until the next start.
+- No elevation dialog is shown. A program that requires elevation is shown as `Needs admin`.
+- If the target is already running, it is not launched and only the placement is applied. Without a placement, the result is `Already running`. A failure of one entry does not affect the others.
+- Saving a placement reads from the running target window the virtual desktop number counted from the left (starting at 1), the top-left coordinates, the width and height, and the show state (`Normal`, `Maximized`, `Minimized`). Hidden windows (including those stored in the tray) cannot be read.
+- Placement is attempted up to 10 times at 1-second intervals after the window appears. It is complete once the window matches the target for 5 seconds (30 seconds for borderless windows and when the virtual desktop cannot be determined). Waiting ends 180 seconds after startup.
+- If the saved virtual desktop does not exist, only the coordinates are applied on the current desktop and the result is `Position only`. If the saved rectangle does not overlap any monitor by at least 32×32 px, it is moved into the work area of the nearest monitor. Input focus is not moved.
 
-## グローバルホットキー
+## Global hotkeys
 
-キーの組み合わせに、アプリ・URL・フォルダの起動、または内部コマンドの実行を割り当てる。一覧は 256 件まで。押したキーは他のアプリにもそのまま届き、押し続けると自動リピートのたびに実行する。
+A key combination is assigned to opening an app, URL, or folder, or to running an internal command. The list holds up to 256 entries. The pressed keys still reach other apps, and holding them runs the action on every auto-repeat.
 
-| 動作の種別 | 条件 | 内容 |
+| Action type | Condition | Behavior |
 | --- | --- | --- |
-| 起動 | `exe` が空でない | 実行ファイル・URL・フォルダを開く。引数と作業フォルダを指定できる |
-| 内部コマンド | `exe` が空で、コマンドの ID が 0〜120 か 200〜299 | 音量・電源・ウィンドウ操作・仮想デスクトップ・テキストの貼り付けなどを実行する |
+| Launch | `exe` is not empty | Opens an executable, URL, or folder. Arguments and a working directory can be specified |
+| Internal command | `exe` is empty and the command ID is 0 to 120 or 200 to 299 | Runs volume, power, window, virtual desktop, text pasting, and similar operations |
 
-- 照合はキーと修飾キー（Ctrl・Shift・Alt・Win。左右は区別しない）の完全一致で、同じ組み合わせが複数あれば先の項目を使う。
-- 多重起動を許可していない起動は、同じ実行ファイルのウィンドウがあれば前面に出して終わる。
-- コマンドは編集画面の一覧から選ぶ。名前は実際の動作を表し、Windows の既定のショートカットがあるものは末尾に示す。
-- マクロ（ID 26・27・74）の引数は、文字の入力に加えて `\rep`・`\sleep`・`\n`・`\t`・`{CTRL}`・`{ALT}`・`{SHIFT}`・`{WIN+}`・`{ENTER}` などのキー名を書ける。
-- 音量（ID 78）の引数は、`M`（ミュートの切り替え）、`V+n`・`V-n`（n% 上げ下げ）、`Vn`（n% にする）である。
+- Matching requires an exact match of the key and modifier keys (Ctrl, Shift, Alt, Win; left and right are not distinguished). If several entries share a combination, the first one is used.
+- A launch that does not allow multiple instances brings an existing window of the same executable to the front and stops there.
+- Commands are chosen from the list in the edit dialog. A name describes the actual behavior, and ends with the Windows default shortcut when one exists.
+- The arguments of macros (IDs 26, 27, 74) accept, in addition to typed text, `\rep`, `\sleep`, `\n`, `\t`, and key names such as `{CTRL}`, `{ALT}`, `{SHIFT}`, `{WIN+}`, and `{ENTER}`.
+- The argument of volume (ID 78) is `M` (toggle mute), `V+n` or `V-n` (raise or lower by n%), or `Vn` (set to n%).
 
-### 本アプリの内部コマンド
+### Internal commands of this app
 
-| ID | 動作 |
+| ID | Behavior |
 | --- | --- |
-| 200 / 203 | 印 / 背景画像の表示の切り替え |
-| 201 | ピクセルによる IME の検証の有効・無効の切り替え |
-| 202 | 設定の読み直し |
-| 210 / 211 / 212 | 電源モードの切り替え（通知あり）/「最適なパフォーマンス」にする / バックアップから復元する |
-| 220 / 221 / 222 | 引数のプロセス名の優先度ルールを無効にする / 有効にする / すべて無効にする |
-| 230 / 231 | 前面のウィンドウを次 / 前のモニターへ移す（Win+Shift+→ / ←） |
-| 232 / 233 | 左 / 右にスナップする（Win+← / →） |
-| 234 / 235 | 元に戻すか最小化する（Win+↓）/ 縦に最大化する（Win+Shift+↑） |
-| 236 / 237 | 前面のウィンドウを次 / 前の仮想デスクトップへ移す |
-| 238 / 239 | 236 / 237 の後に、表示も切り替える |
+| 200 / 203 | Toggle the indicator / background image |
+| 201 | Toggle pixel-based verification of the IME state |
+| 202 | Reload the settings |
+| 210 / 211 / 212 | Switch the power mode (with notification) / set `Best performance` / restore from the backup |
+| 220 / 221 / 222 | Disable / enable the priority rule for the process name in the argument / disable all rules |
+| 230 / 231 | Move the foreground window to the next / previous monitor (Win+Shift+→ / ←) |
+| 232 / 233 | Snap left / right (Win+← / →) |
+| 234 / 235 | Restore or minimize (Win+↓) / maximize vertically (Win+Shift+↑) |
+| 236 / 237 | Move the foreground window to the next / previous virtual desktop |
+| 238 / 239 | Do 236 / 237, then switch the view as well |
 
-116〜119（仮想デスクトップの切り替え・作成・削除）と 236〜239 は、Windows 11（ビルド 22000 以降）で動く。236〜239 は Windows が公開していない仕組みを使うので、Windows の更新で動かなくなる可能性がある。ショートカットを送るコマンドは、押されたままの修飾キーを離してから送る。
+Commands 116 to 119 (switch, create, and delete virtual desktops) and 236 to 239 work on Windows 11 (build 22000 or later). Commands 236 to 239 use a mechanism that Windows does not publish, so a Windows update may stop them from working. Commands that send shortcuts first release any modifier keys still held down.
 
-### 連続実行
+### Command sequences
 
-1 つのホットキーに内部コマンドを順に登録できる（追加・削除・並べ替えができ、同じコマンドも繰り返し登録できる）。起動は連続実行に含められない。
+Internal commands can be registered in order on one hotkey (they can be added, deleted, and reordered, and the same command can be registered repeatedly). A launch cannot be part of a sequence.
 
-| 項目 | 挙動 |
+| Item | Behavior |
 | --- | --- |
-| コマンドの数 | 1〜50 |
-| 間隔 | ホットキーごとに 1 つ。1 つが終わってから次を始めるまでの待ち。既定 0.1 秒、0〜60 秒 |
-| 重複 | 同じ内容（コマンド・引数・間隔）の実行中は無視する。内容が違えば同時に実行する |
-| 失敗 | 記録して、残りを続ける |
-| 中断 | 専用の操作は無い。アプリの終了で残りを中止する。設定の保存では中止しない |
-| 電源の操作 | シャットダウン・再起動・スリープの後に置いたコマンドは、実行される保証が無い |
+| Number of commands | 1 to 50 |
+| Interval | One per hotkey. The wait between the end of one command and the start of the next. Default 0.1 seconds, 0 to 60 seconds |
+| Overlap | Ignored while a sequence with the same content (commands, arguments, interval) is running. Sequences with different content run concurrently |
+| Failure | Logged, and the remaining commands continue |
+| Interruption | There is no dedicated operation. Exiting the app cancels the remaining commands. Saving the settings does not cancel them |
+| Power operations | Commands placed after shutdown, restart, or sleep are not guaranteed to run |
 
-### 項目のフラグと全体の設定
+### Entry flags and global settings
 
-| フラグ | 内容 |
+| Flag | Meaning |
 | --- | --- |
-| 無効 | 一致しても何もしない |
-| 多重起動 | 起動で、既存のウィンドウを探さない |
-| トレイ表示 | トレイのメニューにも出す |
-| 自動実行 | 本アプリの起動時に 1 回実行する。後から有効にした場合は、次の起動から効く |
-| 管理者 | 管理者として起動する |
+| Disabled | Does nothing even when matched |
+| Allow multiple instances | A launch does not look for an existing window |
+| Show in tray menu | Also shown in the tray menu |
+| Run at startup | Runs once when this app starts. If enabled later, it takes effect from the next start |
+| Administrator | Launches as administrator |
 
-- 全体の設定の `hookMode` が `None` なら、キーボードの監視をせず、トレイからの実行だけを使う。他の値（`LowLevel`・`SystemHotKey`・`Auto`）は、いずれも低レベルのキーボードフックを使う。
-- 管理者権限のウィンドウが前面にあるとき、本アプリは操作できないことがある。
+- When `hookMode` in the global settings is `None`, the keyboard is not monitored and only execution from the tray is available. The other values (`LowLevel`, `SystemHotKey`, `Auto`) all use a low-level keyboard hook.
+- When a window with administrator rights is in the foreground, this app may be unable to operate it.
 
-## コマンドライン引数
+## Command-line arguments
 
-最初の引数だけを解釈する。対応するのは `/powertoggle`（大文字と小文字を区別しない）だけで、ほかは無視する。
+Only the first argument is interpreted. The only supported one is `/powertoggle` (case-insensitive); others are ignored.
 
-| 状況 | 挙動 |
+| Situation | Behavior |
 | --- | --- |
-| 本アプリが常駐している | 名前付きイベント `WindowsMetrics_PowerToggle` で切り替えを依頼して終了する。常駐側が切り替えて通知する |
-| 常駐していない | その場で切り替えて終了する。通知は出さず、バックアップも作らない |
+| This app is resident | Requests the switch through the named event `DeskSteward_PowerToggle` and exits. The resident instance switches and shows a notification |
+| The legacy version (WindowsMetrics) is resident | If `DeskSteward_PowerToggle` does not exist, requests the switch through `WindowsMetrics_PowerToggle` next and exits |
+| Neither is resident (neither event exists) | Switches in place and exits. No notification is shown and no backup is created |
 
-`/powertoggle` は単一インスタンスの確認より前に処理するので、常駐中でも使える。
+`/powertoggle` is processed before the single-instance check, so it works while the app is resident. The `/powertoggle` of a leftover legacy exe does not reach DeskSteward, so rewrite the caller to use the new exe.
 
-## 単一インスタンスと Kuroko との同時起動
+## Single instance and running alongside Kuroko
 
-### 単一インスタンス
+### Single instance
 
-名前付き Mutex（`WindowsMetrics_SingleInstance`）で多重起動を防ぐ。2 つ目以降の起動はすぐに終了する（`Composition/SingleInstanceGuard`）。
+Named mutexes prevent multiple instances. Both `DeskSteward_SingleInstance` and the legacy name `WindowsMetrics_SingleInstance` are held, so the legacy and new versions are never resident at the same time, whichever starts first. The one started later exits immediately (`Composition/SingleInstanceGuard`).
 
-### Kuroko との同時起動
+### Running alongside Kuroko
 
-自動で動く機能が 1 つでも有効な間、本アプリは移植元の Kuroko の Mutex（`Kuroko_SingleInstance`）も保持する。Kuroko が先に起動していて取得できないときは、フックや印が二重にならないように、印・背景画像・プロセス優先度・全デスクトップ表示・ホットキーを止める。起動アプリは起動時に動かさない（Kuroko が常駐中の起動では実行しない）。トレイのホットキー一覧は空になる。バルーンと設定画面の警告の帯で知らせる。Kuroko を終了してから、設定を適用するかトレイで切り替えると動き始める（起動アプリは次の起動まで動かない）。
+While at least one automatically running feature is enabled, this app also holds the mutex of its predecessor Kuroko (`Kuroko_SingleInstance`). If Kuroko started first and the mutex cannot be acquired, the indicator, background image, process priority, show-on-all-desktops rules, and hotkeys are stopped so that hooks and indicators are not duplicated. Startup apps are not launched at startup (they are not run in a start during which Kuroko is resident). The hotkey list in the tray is empty. A balloon and the warning banner in the settings window report this. After exiting Kuroko, the features start working when the settings are applied or toggled from the tray (startup apps do not run until the next start).
 
-## メトリクスの取得先
+## Metric sources
 
-| 取得先 | 既定の URL | 既定の取得間隔 |
+| Source | Default URL | Default scrape interval |
 | --- | --- | --- |
 | windows_exporter | `http://127.0.0.1:9182/metrics` | 1000 ms |
 | LibreHardwareMonitor | `http://127.0.0.1:8085/metrics` | 5000 ms |
 
-- 既定値は `ScrapeTarget.DefaultWindowsExporterUrl`・`DefaultLhmUrl` などで定める。
-- URL と取得間隔は、レジストリの値で変更できる（`AppSettings.WindowsExporterUrl`・`LhmUrl`・`WindowsExporterIntervalMs`・`LhmIntervalMs`）。設定画面からは変更できない。
-- URL は絶対の http／https でなければならず、不正なら既定値を使って警告を記録する。取得間隔は 250〜60000 ms に丸める。
-- 取得は `ScrapeHostedService` が行い、プロキシは使わない（取得先は常にループバック）。
+- The defaults are defined by `ScrapeTarget.DefaultWindowsExporterUrl`, `DefaultLhmUrl`, and related members.
+- The URLs and scrape intervals can be changed through registry values (`AppSettings.WindowsExporterUrl`, `LhmUrl`, `WindowsExporterIntervalMs`, `LhmIntervalMs`). They cannot be changed in the settings window.
+- A URL must be an absolute http or https URL; if it is invalid, the default is used and a warning is logged. Scrape intervals are clamped to 250 to 60000 ms.
+- `ScrapeHostedService` performs the scraping without a proxy (the sources are always on loopback).
 
-## 配布物
+## Deliverables
 
-- 配布物は `WindowsMetrics.exe` の 1 ファイルである。.NET 11 のランタイムを含む自己完結型で、アイコンと既定の背景画像は exe に埋め込む。`.pdb` は公開しない。
-- 配布用の zip 名は `WindowsMetrics-v<版>-win-x64.zip` とする。
-- 公開コマンド: `dotnet publish WindowsMetrics/WindowsMetrics.csproj -c Release -o publish/win-x64`
-- MSI インストーラは per-user で導入し、自動起動を登録する。
+- The deliverable is a single file, `DeskSteward.exe`. It is self-contained, including the .NET 11 runtime, with the icon and the default background image embedded in the exe. The `.pdb` is not published.
+- The distribution zip is named `DeskSteward-v<version>-win-x64.zip`.
+- Publish command: `dotnet publish DeskSteward/DeskSteward.csproj -c Release -o publish/win-x64`
+- The MSI installer installs per user and registers auto-start. It replaces the MSI of the legacy version (WindowsMetrics), leaving no auto-start entry, shortcut, or install directory under the old name. Installer messages are in English.
+- The first version of DeskSteward is 3.0.0.
 
-## 保存先
+## Storage
 
-### 基本の設定
+### Basic settings
 
-基本の設定はレジストリの `HKEY_CURRENT_USER\Software\WindowsMetrics`（`AppSettings.DefaultRegPath`）に保存する。`AppSettings.Save()` が書く値は次のとおり。
+Basic settings are saved in the registry under `HKEY_CURRENT_USER\Software\DeskSteward` (`AppSettings.DefaultRegPath`). `AppSettings.Save()` writes the following values.
 
-| 値の名前 | 型 | 内容 |
+| Value name | Type | Content |
 | --- | --- | --- |
-| `FontFamilyName` | REG_SZ | フォント名 |
-| `FontSize` | REG_SZ | フォントサイズ（インバリアントカルチャの文字列） |
-| `IsCalendarExpanded` | REG_DWORD | カレンダーの開閉（1 が開） |
+| `FontFamilyName` | REG_SZ | Font name |
+| `FontSize` | REG_SZ | Font size (invariant culture string) |
+| `IsCalendarExpanded` | REG_DWORD | Calendar state (1 is expanded) |
 
-同じキーに `WindowPositionStore.Save()` が `Left`・`Top`・`Width`（いずれも REG_DWORD）を書く。`AppSettings.Load()` は、取得先の URL と取得間隔（`WindowsExporterUrl`・`LhmUrl`・`WindowsExporterIntervalMs`・`LhmIntervalMs`）も同じキーから読む。アプリはこれらを書かない。
+`WindowPositionStore.Save()` writes `Left`, `Top`, and `Width` (all REG_DWORD) to the same key. `AppSettings.Load()` also reads the source URLs and scrape intervals (`WindowsExporterUrl`, `LhmUrl`, `WindowsExporterIntervalMs`, `LhmIntervalMs`) from that key. The app does not write them.
 
-### 統合した機能の設定
+### Settings of the integrated features
 
-`HKEY_CURRENT_USER\Software\WindowsMetrics\Features` の値 `settings`（REG_SZ）に、全項目を JSON で保存する（`schemaVersion` は 1）。
+All items are saved as JSON in the value `settings` (REG_SZ) under `HKEY_CURRENT_USER\Software\DeskSteward\Features` (`schemaVersion` is 1).
 
-| キー | 内容 | 既定 |
+| Key | Content | Default |
 | --- | --- | --- |
-| `features` | `processPriority`・`desktopPins`・`startupApps`・`hotkeys` の有効・無効 | すべて無効 |
-| `mouseCursorIndicator` | 印の表示・大きさ・不透明度・オフセット | 表示は無効 |
-| `imeOnText`・`imeOffText` | 印の文字。前後の空白を除き、空なら既定、8 文字で切る | `あ`・`A` |
-| `processPriorityRules`・`pollingIntervalSeconds` | 優先度ルールと監視の間隔 | 空・1 |
-| `logLevel` | `trace`・`debug`・`info`・`warn`・`error`・`critical` | `warn` |
-| `pixelVerificationIntervalMs` | ピクセルによる IME の状態の検証の間隔（0 は無効、0〜60000） | 2000 |
-| `hotkeySettings` | ホットキー（256 件まで）・分類（32 件まで）・全体の設定 | 空 |
-| `backgroundImage` | 背景画像の表示・大きさ・不透明度・画像・位置 | 表示は無効 |
-| `desktopPinRules` | 全デスクトップ表示のルール（30 件まで） | 空 |
-| `startupApps` | 起動アプリ（30 件まで） | 空 |
+| `features` | On/off of `processPriority`, `desktopPins`, `startupApps`, `hotkeys` | All disabled |
+| `mouseCursorIndicator` | Indicator visibility, size, opacity, offsets | Hidden |
+| `imeOnText`, `imeOffText` | Indicator text. Leading and trailing whitespace is removed, empty falls back to the default, truncated to 8 characters | `あ`, `A` |
+| `processPriorityRules`, `pollingIntervalSeconds` | Priority rules and polling interval | Empty, 1 |
+| `logLevel` | `trace`, `debug`, `info`, `warn`, `error`, `critical` | `warn` |
+| `pixelVerificationIntervalMs` | Interval of pixel-based verification of the IME state (0 disables it; 0 to 60000) | 2000 |
+| `hotkeySettings` | Hotkeys (up to 256), categories (up to 32), global settings | Empty |
+| `backgroundImage` | Background image visibility, size, opacity, image, position | Hidden |
+| `desktopPinRules` | Show-on-all-desktops rules (up to 30) | Empty |
+| `startupApps` | Startup apps (up to 30) | Empty |
 
-- 値は読み込み時と適用時に値域へ丸める。知らないキーは読み飛ばし、無いキーは既定値にする。
-- JSON が壊れている、型が合わない、値が文字列でない場合は、同じキーの `settings.broken-<yyyyMMdd-HHmmss>` に退避して既定値で始める。
+- Values are clamped to their valid ranges when loaded and applied. Unknown keys are skipped, and missing keys get default values.
+- If the JSON is corrupt, a type does not match, or the value is not a string, it is moved to `settings.broken-<yyyyMMdd-HHmmss>` in the same key and the app starts with defaults.
 
-### 状態ファイル
+### State files
 
-`%LOCALAPPDATA%\WindowsMetrics\state\` に置く。
+They are placed in `%LOCALAPPDATA%\DeskSteward\state\`.
 
-| ファイル | 内容 |
+| File | Content |
 | --- | --- |
-| `power-mode-backup.json` | 切り替える前の電源モード。正常終了か次の起動の復元の後に消す |
-| `desktop-pins.json` | 本アプリが適用した全デスクトップ表示の記録 |
+| `power-mode-backup.json` | Power mode before switching. Deleted on normal exit or after restoring at the next start |
+| `desktop-pins.json` | Record of the show-on-all-desktops settings applied by this app |
 
-### Kuroko からの移行
+### Import from the legacy version
 
-アプリは Kuroko の保存先を読まない。移行は、1 回だけ使う `tools/Migrate-KurokoSettings.ps1`（PowerShell 7。配布物には含めない）で行う。Kuroko と WindowsMetrics を終了してから実行する。
+The legacy version means the releases before 3.0.0, named WindowsMetrics. If the import has not been completed, DeskSteward copies the legacy data to the new locations at startup.
 
-- Kuroko 1.5.19 の形式（`schemaVersion` 9）の設定と `desktop-pins.json` を移し、Kuroko で使っていた機能を有効にする。電源モードのバックアップは移さない。
-- Kuroko の設定は変更も削除もしない。移行先に値があれば、写しを残してから上書きする。
-- `-WhatIf` では書き込まず、件数だけを表示する。
+| Target | Legacy location | Destination | Content |
+| --- | --- | --- | --- |
+| Settings | `HKCU\Software\WindowsMetrics` | `HKCU\Software\DeskSteward` | All values and subkeys (including the set-aside values of corrupt settings). The top-level `StartMenuShortcut` and `Installed` are excluded |
+| State files | `%LOCALAPPDATA%\WindowsMetrics\state\*.json` | `%LOCALAPPDATA%\DeskSteward\state\` | Power mode backup and show-on-all-desktops record |
 
-### ログ
+- Anything that already exists at the destination is not overwritten. Legacy data is neither changed nor deleted.
+- The completion mark is the DWORD `LegacyImportCompleted`=1 in `HKCU\Software\DeskSteward`. The import is also marked complete when there is no legacy data.
+- A failure is logged, startup continues, and the import is retried at the next start.
+- Logs are not moved.
+- Shortcuts, hotkey entries, and tasks that the user created to point to the legacy exe are not rewritten.
 
-Serilog で `%LOCALAPPDATA%\WindowsMetrics\logs\`（ファイル名は `windowsmetrics-<日付>.log`）に記録する。日ごとにファイルを分け、1 ファイル 1 MiB で分割し、5 ファイルまで保持する。
+### Migration from Kuroko
 
-- 最小レベルは Information（`Microsoft`・`System` の名前空間は Warning）。
-- 統合した機能のログは、設定画面の全般タブのログレベル（既定は Warning）に従う。
-- パスワード・クリップボードの内容・マクロの本文は記録しない。
-- 基本の設定の読み込みで既定値に戻した値があれば、起動時に Warning として記録する。
+The app does not read Kuroko's storage. Migration is done with the one-time script `tools/Migrate-KurokoSettings.ps1` (PowerShell 7; not included in the deliverables). Run it after exiting Kuroko, DeskSteward, and the legacy WindowsMetrics (the script checks whether `Kuroko`, `DeskSteward`, or `WindowsMetrics` is running). Its on-screen output is in Japanese or English.
+
+- It migrates settings in the Kuroko 1.5.19 format (`schemaVersion` 9) and `desktop-pins.json`, and enables the features that were in use in Kuroko. The power mode backup is not migrated.
+- Kuroko's settings are neither changed nor deleted. If the destination already has a value, a copy is kept before it is overwritten.
+- With `-WhatIf`, nothing is written and only the counts are shown.
+
+### Logs
+
+Serilog writes to `%LOCALAPPDATA%\DeskSteward\logs\` (file name `desksteward-<date>.log`). A new file is started each day, files are split at 1 MiB, and up to 5 files are kept.
+
+- The minimum level is Information (Warning for the `Microsoft` and `System` namespaces).
+- Logs of the integrated features follow the log level on the `General` tab of the settings window (default Warning).
+- Passwords, clipboard contents, and macro bodies are not logged.
+- If loading the basic settings reverted any value to its default, it is logged as Warning at startup.

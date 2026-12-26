@@ -1,0 +1,65 @@
+<UserControl x:Class="DeskSteward.Views.Settings.GeneralPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:DeskSteward.Models.Localization"
+             xmlns:controls="clr-namespace:DeskSteward.Views.Controls">
+    <UserControl.Resources>
+        <Style TargetType="GroupBox">
+            <Setter Property="Margin" Value="0,0,0,12"/>
+            <Setter Property="Padding" Value="8"/>
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="12">
+            <GroupBox Header="{x:Static loc:UiStrings.General_IndicatorGroup}">
+                <StackPanel>
+                    <CheckBox Content="{x:Static loc:UiStrings.General_ShowIndicator}"
+                              IsChecked="{Binding IsIndicatorVisible}"/>
+                    <TextBlock Margin="0,8,0,4" Text="{x:Static loc:UiStrings.General_IndicatorSize}"/>
+                    <controls:NumberBox Minimum="20" Maximum="100" Value="{Binding IndicatorSize}"/>
+                    <TextBlock Margin="0,8,0,4" Text="{x:Static loc:UiStrings.General_Opacity}"/>
+                    <controls:NumberBox Minimum="0.1" Maximum="1" Increment="0.05" DecimalPlaces="2"
+                                        Value="{Binding IndicatorOpacity}"/>
+                    <TextBlock Margin="0,8,0,4" Text="{x:Static loc:UiStrings.General_OffsetX}"/>
+                    <controls:NumberBox Minimum="-1000000" Maximum="1000000" Value="{Binding OffsetX}"/>
+                    <TextBlock Margin="0,8,0,4" Text="{x:Static loc:UiStrings.General_OffsetY}"/>
+                    <controls:NumberBox Minimum="-1000000" Maximum="1000000" Value="{Binding OffsetY}"/>
+                    <TextBlock Margin="0,8,0,4" Text="{x:Static loc:UiStrings.General_ImeOnText}"/>
+                    <TextBox MaxLength="8" Text="{Binding ImeOnText, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Margin="0,8,0,4" Text="{x:Static loc:UiStrings.General_ImeOffText}"/>
+                    <TextBox MaxLength="8" Text="{Binding ImeOffText, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+            </GroupBox>
+            <GroupBox Header="{x:Static loc:UiStrings.General_BackgroundImageGroup}">
+                <StackPanel>
+                    <CheckBox Content="{x:Static loc:UiStrings.General_ShowBackgroundImage}"
+                              IsChecked="{Binding IsBackgroundImageVisible}"/>
+                    <TextBlock Margin="0,8,0,4" Text="{x:Static loc:UiStrings.General_BackgroundImageSize}"/>
+                    <controls:NumberBox Minimum="32" Maximum="512" Value="{Binding BackgroundImageSize}"/>
+                    <TextBlock Margin="0,8,0,4" Text="{x:Static loc:UiStrings.General_Opacity}"/>
+                    <controls:NumberBox Minimum="0.1" Maximum="1" Increment="0.05" DecimalPlaces="2"
+                                        Value="{Binding BackgroundImageOpacity}"/>
+                    <TextBlock Margin="0,8,0,4" Text="{x:Static loc:UiStrings.General_ImageFile}"/>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Margin="6,0,0,0"
+                                Content="{x:Static loc:UiStrings.General_Clear}" Command="{Binding ClearImageCommand}"/>
+                        <Button DockPanel.Dock="Right" Margin="6,0,0,0"
+                                Content="{x:Static loc:UiStrings.Common_Browse}" Command="{Binding BrowseImageCommand}"/>
+                        <TextBox Text="{Binding ImagePath, UpdateSourceTrigger=PropertyChanged}"/>
+                    </DockPanel>
+                    <TextBlock Margin="0,8,0,4" Text="{x:Static loc:UiStrings.General_Position}"/>
+                    <Button HorizontalAlignment="Left" Content="{x:Static loc:UiStrings.General_ResetPosition}"
+                            Command="{Binding ResetPositionCommand}"/>
+                    <TextBlock Margin="0,4,0,0" Opacity="0.6" TextWrapping="Wrap"
+                               Text="{x:Static loc:UiStrings.General_DragHint}"/>
+                </StackPanel>
+            </GroupBox>
+            <GroupBox Header="{x:Static loc:UiStrings.General_Title}">
+                <StackPanel>
+                    <TextBlock Margin="0,0,0,4" Text="{x:Static loc:UiStrings.General_LogLevel}"/>
+                    <ComboBox ItemsSource="{Binding LogLevels}" SelectedIndex="{Binding LogLevelIndex}"/>
+                </StackPanel>
+            </GroupBox>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

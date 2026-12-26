@@ -1,4 +1,0 @@
-<Solution>
-  <Project Path="WindowsMetrics.Tests/WindowsMetrics.Tests.csproj" />
-  <Project Path="WindowsMetrics/WindowsMetrics.csproj" />
-</Solution>

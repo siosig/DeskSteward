@@ -1,6 +1,6 @@
-# WindowsMetrics
+# DeskSteward
 
-Windows 11 向けの軽量なシステムモニターウィジェット（WPF / .NET 11）。CPU・メモリ・GPU・ディスク・ネットワーク・温度センサーをデスクトップ上に常時表示する。IME の状態表示、電源モードの切り替え、ホットキーなどの[統合機能](#統合機能)も備えています。
+Windows 11 向けの軽量なデスクトップ補助ツール（WPF / .NET 11）。CPU・メモリ・GPU・ディスク・ネットワーク・温度センサーを表示するシステムモニターに加え、ホットキー・起動アプリ・プロセス優先度ルール・IME の印などの[統合機能](#統合機能)でデスクトップ操作を補助する。
 
 > English version: [README.md](README.md)
 
@@ -9,7 +9,7 @@ Windows 11 向けの軽量なシステムモニターウィジェット（WPF / 
 1. [概要](#概要)
 2. [動作要件](#動作要件)
 3. [依存ソフトの導入](#依存ソフトの導入)
-4. [WindowsMetrics の導入](#windowsmetrics-の導入)
+4. [DeskSteward の導入](#desksteward-の導入)
 5. [動作確認](#動作確認)
 6. [統合機能](#統合機能)
 7. [設定](#設定)
@@ -19,7 +19,9 @@ Windows 11 向けの軽量なシステムモニターウィジェット（WPF / 
 
 ## 概要
 
-WindowsMetrics が依存するのは、ローカルで動く 2 つのソフトウェアだけ。ループバックアドレス以外のネットワークには一切通信しない。
+DeskSteward が依存するのは、ローカルで動く 2 つのソフトウェアだけ。ループバックアドレス以外のネットワークには一切通信しない。
+
+画面の文言（メインウィンドウ、トレイメニュー、設定画面、ダイアログ、通知）は、Windows の表示言語が日本語なら日本語、それ以外は英語になる。固有名詞・単位・技術名は翻訳しない。ログとインストーラのメッセージは英語。
 
 | ソフトウェア | 接続先 | 取得するもの | 既定周期 |
 | --- | --- | --- | --- |
@@ -30,11 +32,11 @@ WindowsMetrics が依存するのは、ローカルで動く 2 つのソフト�
 
 ```mermaid
 flowchart LR
-    WM[WindowsMetrics] -->|HTTP GET 1秒ごと<br/>ポート9182| WE[windows_exporter]
+    WM[DeskSteward] -->|HTTP GET 1秒ごと<br/>ポート9182| WE[windows_exporter]
     WM -->|HTTP GET 5秒ごと<br/>ポート8085| LHM[LibreHardwareMonitor]
 ```
 
-WindowsMetrics 自身は待ち受けポートを一切開かない。2 つのローカルサービスへ発信するだけ。
+DeskSteward 自身は待ち受けポートを一切開かない。2 つのローカルサービスへ発信するだけ。
 
 ## 動作要件
 
@@ -42,13 +44,13 @@ WindowsMetrics 自身は待ち受けポートを一切開かない。2 つのロ
 | --- | --- |
 | OS | Windows 10（21H2 以降）または Windows 11、あるいは Windows Server 2016 以降（windows_exporter 側に Server 2012 R2 以前との既知の互換性問題あり） |
 | .NET | Releases の zip は自己完結型（.NET 11 ランタイム同梱）で追加インストール不要。ソースからビルドする場合は [.NET 11 SDK](https://dotnet.microsoft.com/download)（11.0.101 以降の 11.0.x。`global.json` で指定）が必要。x86-64-v2 以上の CPU が必要（Windows 11 の要件を満たす PC なら該当） |
-| 権限 | WindowsMetrics 本体は標準ユーザーで動作する。**LibreHardwareMonitor は管理者権限が必須。** windows_exporter は SYSTEM 権限の Windows サービスとして動作する |
+| 権限 | DeskSteward 本体は標準ユーザーで動作する。**LibreHardwareMonitor は管理者権限が必須。** windows_exporter は SYSTEM 権限の Windows サービスとして動作する |
 
 ## 依存ソフトの導入
 
 ### 推奨: `winget configure`
 
-リポジトリには [WinGet 構成ファイル](https://learn.microsoft.com/ja-jp/windows/package-manager/configuration/) が同梱されており、2 つの依存ソフトの導入と WindowsMetrics が必要とする設定を 1 回（UAC プロンプト 1 回）で適用できる。
+リポジトリには [WinGet 構成ファイル](https://learn.microsoft.com/ja-jp/windows/package-manager/configuration/) が同梱されており、2 つの依存ソフトの導入と DeskSteward が必要とする設定を 1 回（UAC プロンプト 1 回）で適用できる。
 
 ```powershell
 winget configure validate -f .config/configuration.winget
@@ -102,17 +104,17 @@ winget configure          -f .config/configuration.winget --accept-configuration
    New-NetFirewallRule -DisplayName "Block LibreHardwareMonitor Web Server" -Direction Inbound -Action Block -Protocol TCP -LocalPort 8085
    ```
 
-## WindowsMetrics の導入
+## DeskSteward の導入
 
 ### 方法 A: リリース版をダウンロード（推奨）
 
-1. [Releases](../../releases) ページから `WindowsMetrics-vX.Y.Z-win-x64.zip` をダウンロードする。
-2. 任意の場所に展開し `WindowsMetrics.exe` を実行する。zip の中身は `WindowsMetrics.exe` 1 つだけで、任意の場所に置いて実行できる。自己完結型のため .NET ランタイムの追加インストールは不要。
+1. [Releases](../../releases) ページから `DeskSteward-vX.Y.Z-win-x64.zip` をダウンロードする。
+2. 任意の場所に展開し `DeskSteward.exe` を実行する。zip の中身は `DeskSteward.exe` 1 つだけで、任意の場所に置いて実行できる。自己完結型のため .NET ランタイムの追加インストールは不要。
 3. 実行ファイルはコード署名されていないため、初回実行時に Windows SmartScreen が「認識されないアプリ」と警告することがある。**詳細情報** → **実行** を選ぶ。署名証明書を持たないオープンソースの未署名バイナリでは想定内の挙動。
 
 ### 方法 A2: framework-dependent の MSI インストーラを作る
 
-`WindowsInstaller/` は [WiX v7](https://wixtoolset.org/) のプロジェクトで、**framework-dependent** ビルドをまとめる（[.NET 11 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/11.0) の導入が必要で、無いと MSI は導入を拒否する）。導入先はユーザーごとの `%LOCALAPPDATA%\Programs\WindowsMetrics`（管理者権限は不要）。スタートメニューのショートカットを作り、WindowsMetrics をスタートアップアプリに登録する（不要なら「設定」→「アプリ」→「スタートアップ」でオフにする）。古い版または同じ版が導入済みの状態で MSI を実行すると、削除してから入れ直す。実行前にトレイから WindowsMetrics を終了する。
+`WindowsInstaller/` は [WiX v7](https://wixtoolset.org/) のプロジェクトで、**framework-dependent** ビルドをまとめる（[.NET 11 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/11.0) の導入が必要で、無いと MSI は導入を拒否する）。導入先はユーザーごとの `%LOCALAPPDATA%\Programs\DeskSteward`（管理者権限は不要）。スタートメニューのショートカットを作り、DeskSteward をスタートアップアプリに登録する（不要なら「設定」→「アプリ」→「スタートアップ」でオフにする）。古い版または同じ版が導入済みの状態で MSI を実行すると、削除してから入れ直す。実行前にトレイから DeskSteward を終了する。
 
 **WiX の使用許諾（MSI をビルドする場合のみ）。** WiX v7 は、[Open Source Maintenance Fee（OSMF）の EULA](https://docs.firegiant.com/wix/osmf/) に同意しないとビルドできない。同意の方法は次の 2 つ。
 
@@ -122,7 +124,7 @@ winget configure          -f .config/configuration.winget --accept-configuration
 WiX のバイナリ版を収益活動に使い、年間総収入が US$10,000 以上の利用者には、メンテナンス料がかかる。料金の対象外でも同意は必要。アプリの利用や方法 A・B には関係しない。
 
 ```powershell
-pwsh ./Build-Installer.ps1 -AcceptWixEula   # -> artifacts/installer/WindowsMetrics-<version>-x64.msi
+pwsh ./Build-Installer.ps1 -AcceptWixEula   # -> artifacts/installer/DeskSteward-<version>-x64.msi
 ```
 
 MSI は未署名のため、初回実行時に SmartScreen が警告することがある。
@@ -130,18 +132,18 @@ MSI は未署名のため、初回実行時に SmartScreen が警告すること
 ### 方法 B: ソースからビルド
 
 ```powershell
-git clone git@github.com:siosig/WindowsMetrics.git
-cd WindowsMetrics
-dotnet build WindowsMetrics.slnx -c Release
-# Releases のダウンロードと同じ、自己完結の単一 WindowsMetrics.exe を作る場合:
-dotnet publish WindowsMetrics/WindowsMetrics.csproj -c Release -o publish/win-x64
+git clone git@github.com:siosig/DeskSteward.git
+cd DeskSteward
+dotnet build DeskSteward.slnx -c Release
+# Releases のダウンロードと同じ、自己完結の単一 DeskSteward.exe を作る場合:
+dotnet publish DeskSteward/DeskSteward.csproj -c Release -o publish/win-x64
 ```
 
-`dotnet publish` を実行すると `publish/win-x64` に `WindowsMetrics.exe` の 1 ファイルだけが出力される（アイコンは exe に埋め込み、`.pdb` は出力しない）。`-r`・`--self-contained` の指定も不要（プロジェクト側で win-x64・自己完結が publish 時の既定になっている）。
+`dotnet publish` を実行すると `publish/win-x64` に `DeskSteward.exe` の 1 ファイルだけが出力される（アイコンは exe に埋め込み、`.pdb` は出力しない）。`-r`・`--self-contained` の指定も不要（プロジェクト側で win-x64・自己完結が publish 時の既定になっている）。
 
 ## 動作確認
 
-WindowsMetrics を起動する前に、両エンドポイントが期待どおり応答するか確かめる。
+DeskSteward を起動する前に、両エンドポイントが期待どおり応答するか確かめる。
 
 **windows_exporter — 既定無効のコレクタが効いているか**
 
@@ -159,15 +161,15 @@ $lines | Select-String "^windows_gpu_engine_time_seconds_total"            # GPU
 $lhm = (Invoke-WebRequest -Uri "http://127.0.0.1:8085/metrics" -UseBasicParsing).Content -split "`n"
 $lhm | Select-String "^lhm_cpu_temperature_celsius"                    # CPU（パッケージ/コア別）
 $lhm | Select-String "^lhm_gpu\w+_temperature_celsius"                 # GPU
-$lhm | Select-String "^lhm_motherboard_temperature_celsius"            # マザーボード（Mother 行）
-$lhm | Select-String "^lhm_memory_temperature_celsius"                 # DIMM（m: Memory 行）
+$lhm | Select-String "^lhm_motherboard_temperature_celsius"            # マザーボード（マザー行）
+$lhm | Select-String "^lhm_memory_temperature_celsius"                 # DIMM（m: メモリ 行）
 ```
 
-いずれも 1 行以上返るはず。何も返らないコマンドがある場合、該当カードの温度（および CPU・GPU・Mother の min/max/avg 行）は「--」になる。多くは LibreHardwareMonitor が管理者権限で起動していないため（ハードウェアセンサーを読むには昇格が必須）だが、そのセンサー自体をハードウェアが公開していない場合もある（一部のマザーボードは Mother 行の全項目を報告しない、等。[トラブルシューティング](#トラブルシューティング)を参照）。
+いずれも 1 行以上返るはず。何も返らないコマンドがある場合、該当カードの温度（および CPU・GPU・マザーの最小・最大・平均の行）は「--」になる。多くは LibreHardwareMonitor が管理者権限で起動していないため（ハードウェアセンサーを読むには昇格が必須）だが、そのセンサー自体をハードウェアが公開していない場合もある（一部のマザーボードは「マザー」行の全項目を報告しない、等。[トラブルシューティング](#トラブルシューティング)を参照）。
 
 ## 統合機能
 
-以前は別アプリ Kuroko で提供していた次の機能を、WindowsMetrics に統合しています。1 つのプロセスと 1 つのトレイアイコンで動き、管理者権限は不要です。**自動で動く機能は、初期状態ですべて無効です。** 使う機能を設定画面で有効にしてください。
+以前は別アプリ Kuroko で提供していた次の機能を、DeskSteward に統合しています。1 つのプロセスと 1 つのトレイアイコンで動き、管理者権限は不要です。**自動で動く機能は、初期状態ですべて無効です。** 使う機能を設定画面で有効にしてください。
 
 | 機能 | 内容 |
 | --- | --- |
@@ -176,14 +178,12 @@ $lhm | Select-String "^lhm_memory_temperature_celsius"                 # DIMM（
 | 電源モードの切り替え | トレイメニュー、ホットキー、`/powertoggle` で切り替えます（常に使えます） |
 | プロセス優先度ルール | 指定したプロセスの優先度を自動で設定します。E コアを持つ CPU では E コアに限定することもできます（最大 30 件） |
 | 全デスクトップ表示 | 指定したアプリを、仮想デスクトップの「すべてのデスクトップに表示する」設定にします（最大 30 件） |
-| 起動アプリ | WindowsMetrics の起動時に登録したプログラムを起動し、保存した位置・サイズ・仮想デスクトップ・表示状態を復元します（最大 30 件） |
+| 起動アプリ | DeskSteward の起動時に登録したプログラムを起動し、保存した位置・サイズ・仮想デスクトップ・表示状態を復元します（最大 30 件） |
 | グローバルホットキー | キーの組み合わせに、アプリ・URL・フォルダの起動、または内部コマンド（音量、電源、ウィンドウ操作、仮想デスクトップ、テキスト貼り付けなど）を割り当てます。内部コマンドは 1 つのキーに最大 50 件を順に実行できます |
-
-統合機能の画面の文言は、Windows の表示言語が日本語なら日本語、それ以外は英語です（トレイの `Settings` と `Exit` は常に英語です）。
 
 ### 設定画面
 
-メインウィンドウの ⚙、またはトレイの `Settings` で開きます。タブは 6 つです。
+メインウィンドウの ⚙、またはトレイの `設定` で開きます。タブは 6 つです。
 
 | タブ | 設定する内容 |
 | --- | --- |
@@ -198,25 +198,40 @@ $lhm | Select-String "^lhm_memory_temperature_celsius"                 # DIMM（
 
 ### トレイメニュー
 
-トレイアイコンを右クリックすると、インジケーターの表示切り替え、背景画像の表示切り替え、電源モードの選択、ホットキーの実行（ホットキー機能が有効で、トレイ表示を指定した項目がある場合）、`Settings`、`Exit` を選べます。アイコンをクリックすると設定画面を開きます。ダブルクリックすると、メインウィンドウも表示します。メインウィンドウを閉じても、統合機能は動き続けます。
+トレイアイコンを右クリックすると、インジケーターの表示切り替え、背景画像の表示切り替え、電源モードの選択、ホットキーの実行（ホットキー機能が有効で、トレイ表示を指定した項目がある場合）、`設定`、`終了` を選べます。アイコンをクリックすると設定画面を開きます。ダブルクリックすると、メインウィンドウも表示します。メインウィンドウを閉じても、統合機能は動き続けます。
 
 ### `/powertoggle`
 
 ```powershell
-WindowsMetrics.exe /powertoggle
+DeskSteward.exe /powertoggle
 ```
 
-電源モードがバランスなら「最適な電力効率」に、それ以外ならバランスに切り替えます。WindowsMetrics が起動中なら常駐側が切り替えて通知し、起動していなければ切り替えだけを行って終了します。
+電源モードがバランスなら「最適な電力効率」に、それ以外ならバランスに切り替えます。DeskSteward が起動中なら常駐側が切り替えて通知し、起動していなければ切り替えだけを行って終了します。
 
 ### 保存先
 
-統合機能の設定は、レジストリ `HKEY_CURRENT_USER\Software\WindowsMetrics\Features` の値 `settings` に JSON で保存されます。全デスクトップ表示の適用記録などの状態は `%LOCALAPPDATA%\WindowsMetrics\state` に保存されます。
+統合機能の設定は、レジストリ `HKEY_CURRENT_USER\Software\DeskSteward\Features` の値 `settings` に JSON で保存されます。全デスクトップ表示の適用記録などの状態は `%LOCALAPPDATA%\DeskSteward\state` に保存されます。
+
+### WindowsMetrics からの乗り換え
+
+DeskSteward は、3.0.0 より前の版では WindowsMetrics という名前でした。
+
+1. MSI を実行する前、または新しい単体の `DeskSteward.exe` を起動する前に、WindowsMetrics をトレイから終了します。
+2. MSI を実行すると旧版が置き換わります。単体の exe 版を使っている場合は、旧 `WindowsMetrics.exe` を削除して新しい exe を使います。
+3. DeskSteward を起動します。初回起動で、設定と状態ファイルが引き継がれます。旧キー `HKCU\Software\WindowsMetrics` と旧ログは残ります。
+
+次の点にも注意してください。
+
+- WindowsMetrics に戻すと、引き継ぎ時点の設定で動きます。
+- 旧 `WindowsMetrics.exe` を指す自作のショートカット、ホットキー項目、タスク（`/powertoggle` を含む）は書き直してください。旧 exe の `/powertoggle` は DeskSteward に届きません。
+- 初回の引き継ぎに失敗した場合は、次の起動で再試行します。その間に DeskSteward が保存した値は、旧版の値で上書きしません。
+- Windows の設定で旧版の自動起動を無効にしていた場合は、DeskSteward の項目を改めて無効にしてください。
 
 ### Kuroko からの移行
 
-Kuroko と WindowsMetrics の統合機能は同時に動きません。Kuroko が起動している間、統合機能は停止し、通知と設定画面の警告で知らせます（メトリクスの表示は続きます）。
+Kuroko と DeskSteward の統合機能は同時に動きません。Kuroko が起動している間、統合機能は停止し、通知と設定画面の警告で知らせます（メトリクスの表示は続きます）。
 
-1. Kuroko と WindowsMetrics の両方を終了します。Kuroko の設定が古い場合は、先に Kuroko 1.5.19 を一度起動して設定を保存し直してください。
+1. Kuroko と DeskSteward の両方を終了します。Kuroko の設定が古い場合は、先に Kuroko 1.5.19 を一度起動して設定を保存し直してください。
 2. リポジトリのルートで、移行スクリプトを実行します（PowerShell 7 が必要です）。`-WhatIf` を付けると、何も書き込まずに件数を確認できます。
 
    ```powershell
@@ -224,7 +239,7 @@ Kuroko と WindowsMetrics の統合機能は同時に動きません。Kuroko �
    pwsh ./tools/Migrate-KurokoSettings.ps1
    ```
 
-3. Kuroko の自動起動を解除するか、Kuroko をアンインストールしてから、WindowsMetrics を起動します。
+3. Kuroko の自動起動を解除するか、Kuroko をアンインストールしてから、DeskSteward を起動します。
 
 スクリプトは、Kuroko の設定を変更も削除もしません。Kuroko で使っていた機能は、有効にした状態で移行します。移行先に設定がある場合は、控えを残してから上書きします。
 
@@ -238,7 +253,7 @@ Kuroko と WindowsMetrics の統合機能は同時に動きません。Kuroko �
 
 ## 設定
 
-設定はレジストリ `HKEY_CURRENT_USER\Software\WindowsMetrics` に保存される。値が無ければ既定値で動く。
+設定はレジストリ `HKEY_CURRENT_USER\Software\DeskSteward` に保存される。値が無ければ既定値で動く。
 
 | 値名 | 型 | 既定 | 内容 |
 | --- | --- | --- | --- |
@@ -250,11 +265,11 @@ Kuroko と WindowsMetrics の統合機能は同時に動きません。Kuroko �
 | `FontSize` | String | `11` | フォントサイズ（8〜24 にクランプ） |
 | `IsCalendarExpanded` | DWORD | `0` | カレンダーセクションの初期展開状態 |
 
-値を変更したら WindowsMetrics を再起動して反映する。例: windows_exporter の周期を 1 秒から 2 秒に変え、比較的重い `process` コレクタを問い合わせから除外する。
+値を変更したら DeskSteward を再起動して反映する。例: windows_exporter の周期を 1 秒から 2 秒に変え、比較的重い `process` コレクタを問い合わせから除外する。
 
 ```powershell
-Set-ItemProperty -Path 'HKCU:\Software\WindowsMetrics' -Name 'WindowsExporterIntervalMs' -Value 2000 -Type DWord
-Set-ItemProperty -Path 'HKCU:\Software\WindowsMetrics' -Name 'WindowsExporterUrl' `
+Set-ItemProperty -Path 'HKCU:\Software\DeskSteward' -Name 'WindowsExporterIntervalMs' -Value 2000 -Type DWord
+Set-ItemProperty -Path 'HKCU:\Software\DeskSteward' -Name 'WindowsExporterUrl' `
   -Value 'http://127.0.0.1:9182/metrics?collect[]=cpu&collect[]=memory&collect[]=system&collect[]=logical_disk&collect[]=net&collect[]=gpu' -Type String
 ```
 
@@ -276,14 +291,14 @@ Set-ItemProperty -Path 'HKCU:\Software\WindowsMetrics' -Name 'WindowsExporterUrl
 | 何も表示されない（サービスは稼働中） | ポート 9182 を他プロセスが使用中 | `netstat -ano \| Select-String ":9182"` で PID を特定。競合するならサービス側のポートを変更し `WindowsExporterUrl` も合わせる |
 | CPU 温度が低い値で固定される | LibreHardwareMonitor が動いていない（または管理者権限で動いていない）ため、ACPI 熱ゾーンにフォールバックしている。機種によっては熱ゾーンの値が変化しない | LibreHardwareMonitor を**管理者として**起動する。[動作確認](#動作確認)の `lhm_cpu_temperature_celsius` で確認する |
 | GPU 温度が「--」 | LibreHardwareMonitor の出力に "GPU Core" センサーが見つからない | `lhm_gpu*_temperature_celsius` が返るか確認する。内蔵 GPU や一部の古い GPU は温度センサーを公開しないことがある |
-| Mother 行の一部が「--」 | マザーボードのセンサーチップが、WindowsMetrics が認識するセンサー名を使っていない | `lhm_motherboard_temperature_celsius` の `sensorName` を、プロジェクトの `contracts/hardware-temperature-metrics.md` にある別名一覧と突き合わせる。認識できない名前は推測せず「--」にする仕様 |
+| 「マザー」行の一部が「--」 | マザーボードのセンサーチップが、DeskSteward が認識するセンサー名を使っていない | `lhm_motherboard_temperature_celsius` の `sensorName` を、プロジェクトの `contracts/hardware-temperature-metrics.md` にある別名一覧と突き合わせる。認識できない名前は推測せず「--」にする仕様 |
 | DIMM・ストレージ温度が出ない | LibreHardwareMonitor が管理者権限で動いていない | タスクスケジューラの登録が「最上位の特権で実行する」になっているか確認。手動起動なら右クリック →「管理者として実行」 |
 | プロセス Top5・GPU 使用率が空 | windows_exporter の `process` / `gpu` コレクタが無効 | `ENABLED_COLLECTORS`（または `config.yaml`）にすべて含めて再適用し、[動作確認](#動作確認)のコマンドで検証する |
 | ストレージ温度がドライブレターに紐付かない | WMI のディスクモデル名と LibreHardwareMonitor のハードウェア名が一致しない | `Get-CimInstance Win32_DiskDrive \| Select-Object Model` と LibreHardwareMonitor の表示名を突き合わせる。アプリ側のあいまい一致でも拾えない表記揺れがあり得る |
 | スリープ復帰後に温度の更新が止まる | LibreHardwareMonitor がセンサーを見失う既知の挙動 | LibreHardwareMonitor を再起動する。頻発するならスリープ復帰イベントをトリガーに再起動するタスクを登録する |
 | 見覚えのない依存先が LAN から見える | `LISTEN_ADDR` の指定漏れ、または LibreHardwareMonitor のファイアウォール規則が未適用 | windows_exporter をループバック指定で再導入する。`Block LibreHardwareMonitor Web Server` 規則が存在し有効か確認する |
 | SmartScreen でダウンロード・起動がブロックされる | 実行ファイルが未署名 | 「詳細情報」→「実行」を選ぶか、自分でソースからビルドする |
-| アプリ自身のログに手掛かりがない | 仕様どおり、接続状態の変化のみを記録している | `%LOCALAPPDATA%\WindowsMetrics\logs\windowsmetrics-*.log` の該当時刻付近の Warning・Information を確認する |
+| アプリ自身のログに手掛かりがない | 仕様どおり、接続状態の変化のみを記録している | `%LOCALAPPDATA%\DeskSteward\logs\desksteward-*.log` の該当時刻付近の Warning・Information を確認する |
 
 ## ライセンス
 
