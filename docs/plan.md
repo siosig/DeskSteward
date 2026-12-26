@@ -24,6 +24,10 @@
 2. 共有の `MetricsParser` で `MetricsSnapshot` にし、成功・失敗のどちらでも `MetricsChannel` の `Writer` に書く。失敗時も最後の値を引き継いだスナップショットを出すので、UI は空にならない。
 3. `MainViewModel` が `MetricsChannel.Reader.ReadAllAsync` で読み、UI スレッドで画面の状態を更新する。`MetricsChannel` は読み手 1 つの無制限チャネルである。
 
+## 仮想デスクトップ名
+
+`Services/VirtualDesktopReader` が `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops` の `CurrentVirtualDesktop`・`VirtualDesktopIDs`・`Desktops\{GUID}\Name` を読み、`MainWindow` が 500 ms の `DispatcherTimer` で反映する。この構造は公式仕様ではないので、想定外の形なら表示を隠すだけにする。内部 COM インターフェース（`IVirtualDesktopManagerInternal`）は、Windows のビルドで定義が変わるため使わない。
+
 ## ランタイムと SDK
 
 - ランタイムは .NET 11、言語は C# 15。両プロジェクトとも `net11.0-windows` を対象にし、`LangVersion` は指定せず TFM の既定に任せる（TFM と言語版の対応を二重に管理しないため）。

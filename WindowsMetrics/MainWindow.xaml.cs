@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using WindowsMetrics.Services;
 using WindowsMetrics.ViewModels;
 
@@ -37,6 +38,23 @@ public partial class MainWindow : Window
         Loaded += OnLoaded;
         Closing += OnClosing;
         vm.StartConsuming(CancellationToken.None);
+
+        // Explorer offers no public change notification for desktop switches, so poll.
+        _desktopTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _desktopTimer.Tick += (_, _) => UpdateDesktopName();
+        _desktopTimer.Start();
+        UpdateDesktopName();
+    }
+
+    private readonly VirtualDesktopReader _desktopReader = new();
+    private readonly DispatcherTimer _desktopTimer;
+
+    private void UpdateDesktopName()
+    {
+        var name = _desktopReader.ReadCurrentName();
+        DesktopNameText.Text = name ?? string.Empty;
+        DesktopNameText.ToolTip = name;
+        DesktopNameText.Visibility = name is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private const int WM_NCHITTEST = 0x0084;
