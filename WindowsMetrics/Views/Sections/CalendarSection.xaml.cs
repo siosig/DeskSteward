@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
+using WindowsMetrics.Models.Clock;
 
 namespace WindowsMetrics.Views.Sections;
 
@@ -9,11 +11,39 @@ public partial class CalendarSection : UserControl
     private DateTime _displayMonth;
     private static readonly string[] DowLabels = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private DateTime _today = DateTime.Today;
+
     public CalendarSection()
     {
         InitializeComponent();
-        _displayMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        _displayMonth = new DateTime(_today.Year, _today.Month, 1);
         BuildDowHeader();
+        RebuildCalendar();
+        _timer.Tick += (_, _) => Tick();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible)
+            {
+                Tick();
+                _timer.Start();
+            }
+            else
+            {
+                _timer.Stop();
+            }
+        };
+    }
+
+    private void Tick()
+    {
+        DateTime now = DateTime.Now;
+        Clock.SetTime(TimeOnly.FromDateTime(now));
+        if (now.Date == _today)
+            return;
+
+        _displayMonth = CalendarRollover.DisplayMonth(_displayMonth, _today, now.Date);
+        _today = now.Date;
         RebuildCalendar();
     }
 
@@ -52,7 +82,6 @@ public partial class CalendarSection : UserControl
         for (int i = 0; i < 7; i++)
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var today = DateTime.Today;
         var firstDay = _displayMonth;
         int startCol = (int)firstDay.DayOfWeek; // 0=Sun
         int daysInMonth = DateTime.DaysInMonth(firstDay.Year, firstDay.Month);
@@ -67,7 +96,7 @@ public partial class CalendarSection : UserControl
             int col = ((int)date.DayOfWeek);
             int row = (startCol + day - 1) / 7;
 
-            bool isToday = date == today;
+            bool isToday = date == _today;
             var cell = BuildDayCell(day, col, isToday);
             Grid.SetRow(cell, row);
             Grid.SetColumn(cell, col);

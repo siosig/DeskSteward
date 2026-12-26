@@ -14,7 +14,7 @@
 | `Services/` | 設定（`AppSettings`）、パース（`MetricsParser`・`Parsing/`）、取得（`Scraping/`）、`MetricsChannel`、トレイアイコン、ウィンドウ位置、アイコン資源（`AppIconResource`） |
 | `ViewModels/` | 画面の状態（`MainViewModel`） |
 | `Views/` | セクションごとの UserControl（`Sections/`）、グラフ描画（`Controls/`）、値の変換（`Converters/`） |
-| `Models/` | スナップショット（`Display/MetricsSnapshot`）、推移データ（`Trends/`）、プロバイダーの状態など |
+| `Models/` | スナップショット（`Display/MetricsSnapshot`）、推移データ（`Trends/`）、時計の計算（`Clock/`）、プロバイダーの状態など |
 
 起動は `App.Application_Startup` が行う。単一インスタンスのミューテックスを取り、Serilog を設定し、Generic Host（`Host.CreateApplicationBuilder`）に `AppSettings`・`MetricsChannel`・`MetricsParser`・`MainViewModel`・`MainWindow`・`PrometheusScraper`・`ScrapeHostedService` を登録して開始する。
 
@@ -23,6 +23,10 @@
 1. `ScrapeHostedService`（`BackgroundService`）が取得先（`ScrapeTarget`）ごとに独立した `PeriodicTimer` のループを回し、`PrometheusScraper` で取得する。
 2. 共有の `MetricsParser` で `MetricsSnapshot` にし、成功・失敗のどちらでも `MetricsChannel` の `Writer` に書く。失敗時も最後の値を引き継いだスナップショットを出すので、UI は空にならない。
 3. `MainViewModel` が `MetricsChannel.Reader.ReadAllAsync` で読み、UI スレッドで画面の状態を更新する。`MetricsChannel` は読み手 1 つの無制限チャネルである。
+
+## カレンダーのアナログ時計
+
+`Views/Controls/AnalogClock` が `OnRender` で描き、`CalendarSection` の日付の背面に置く。計算は `Models/Clock/`（角度は `ClockGeometry`、日付またぎ時の表示月は `CalendarRollover`）に分ける。更新の 1 秒タイマーは、セクションが見えている間だけ動く。
 
 ## 仮想デスクトップ名
 
