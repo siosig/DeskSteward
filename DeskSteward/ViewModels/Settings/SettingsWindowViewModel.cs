@@ -7,12 +7,15 @@ using DeskSteward.Services.Abstractions.Features;
 namespace DeskSteward.ViewModels.Settings;
 
 public sealed partial class SettingsWindowViewModel(
-    IFeatureHost host, IUiDispatcher dispatcher, ISettingsDialogs dialogs, FontSettingsViewModel font)
+    IFeatureHost host, IUiDispatcher dispatcher, ISettingsDialogs dialogs, FontSettingsViewModel font,
+    WeatherPageViewModel weather)
     : ObservableObject, IDisposable
 {
     private readonly List<ISettingsPage> _pages = [];
 
     public FontSettingsViewModel Font => font;
+
+    public WeatherPageViewModel Weather => weather;
 
     public GeneralPageViewModel General { get; } = new(dialogs);
 
@@ -57,6 +60,7 @@ public sealed partial class SettingsWindowViewModel(
         {
             page.Load(snapshot);
         }
+        Weather.Load();
         IsKurokoRunning = host.Status.IsKurokoRunning;
     }
 
@@ -68,6 +72,7 @@ public sealed partial class SettingsWindowViewModel(
         IsApplying = true;
         try
         {
+            Weather.Apply();
             Action<FeatureSettings>[] edits = [.. _pages.Select(p => p.CaptureEdit())];
             await host.ApplyAsync(settings =>
             {

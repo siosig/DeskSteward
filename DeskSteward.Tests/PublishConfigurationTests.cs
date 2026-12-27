@@ -120,7 +120,7 @@ public class PublishConfigurationTests
     {
         // Both the app and its test project must target .NET 11 on Windows.
         var doc = XDocument.Load(Path.Combine(FindRepoRoot(), relativeCsprojPath));
-        Assert.Equal("net11.0-windows", doc.Descendants("TargetFramework").FirstOrDefault()?.Value);
+        Assert.Equal("net11.0-windows10.0.22000.0", doc.Descendants("TargetFramework").FirstOrDefault()?.Value);
     }
 
     [Theory]

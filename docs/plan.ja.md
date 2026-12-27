@@ -1,5 +1,5 @@
 ---
-description: "DeskSteward の設計（層の構成と依存の向き・データの流れ・統合した機能のスレッドと FeatureHost・フックの共有・Kuroko との排他・旧版（WindowsMetrics）からの引き継ぎ・UiStrings・公開設定・MSI・アイコン・終了処理・静的解析の例外・見送った C# 15 / .NET 11 の機能・テスト方針）。構造や設定を変える作業のときに読む。"
+description: "DeskSteward の設計（層の構成と依存の向き・データの流れ・統合した機能のスレッドと FeatureHost・フックの共有・Kuroko との排他・現在の天気・旧版（WindowsMetrics）からの引き継ぎ・UiStrings・公開設定・MSI・アイコン・終了処理・静的解析の例外・見送った C# 15 / .NET 11 の機能・テスト方針）。構造や設定を変える作業のときに読む。"
 updated: 2026-12-27
 ---
 
@@ -16,12 +16,12 @@ updated: 2026-12-27
 
 | 層 | 主な内容 | 参照してよい層 |
 | --- | --- | --- |
-| `Models/` | スナップショット（`Display/MetricsSnapshot`）、推移データ（`Trends/`）、時計の計算（`Clock/`）、統合した機能の設定と規則（`Features/`・`Ime/`・`Hotkeys/` など機能名のフォルダ）、文言（`Localization/`） | なし |
-| `Services/` | 外部への口（`Abstractions/`）、パース（`MetricsParser`・`Parsing/`）、センサーの選択（`Sensors/`）、取得（`Scraping/`）、`MetricsChannel`、`SnapshotPump`、統合した機能のロジック（`Features/FeatureHost` と機能名のフォルダ）、`Diagnostics/FeatureLog` | Models |
-| `Infrastructure/` | レジストリ（`Settings/AppSettings`・`WindowPositionStore`・`FeatureSettingsStore`）、仮想デスクトップ、WMI、Dispatcher の実装、Win32（`Interop/`）、機能スレッド（`Threading/`）、フックと前面の監視（`Input/`）、印と背景画像のウィンドウ（`Overlays/`）、旧版からの引き継ぎ（`Legacy/`）、機能ごとの OS 操作 | Services、Models |
+| `Models/` | スナップショット（`Display/MetricsSnapshot`）、推移データ（`Trends/`）、時計の計算（`Clock/`）、統合した機能の設定と規則（`Features/`・`Ime/`・`Hotkeys/` など機能名のフォルダ）、文言（`Localization/`）、天気の型（`Weather/`） | なし |
+| `Services/` | 外部への口（`Abstractions/`）、パース（`MetricsParser`・`Parsing/`）、センサーの選択（`Sensors/`）、取得（`Scraping/`）、`MetricsChannel`、`SnapshotPump`、統合した機能のロジック（`Features/FeatureHost` と機能名のフォルダ）、`Diagnostics/FeatureLog`、天気の取得と更新（`Weather/`） | Models |
+| `Infrastructure/` | レジストリ（`Settings/AppSettings`・`WindowPositionStore`・`FeatureSettingsStore`）、仮想デスクトップ、WMI、Dispatcher の実装、Win32（`Interop/`）、機能スレッド（`Threading/`）、フックと前面の監視（`Input/`）、印と背景画像のウィンドウ（`Overlays/`）、旧版からの引き継ぎ（`Legacy/`）、機能ごとの OS 操作、現在地の取得（`Weather/`） | Services、Models |
 | `ViewModels/` | 画面の状態。`MainViewModel` と領域ごとの子 ViewModel、設定画面のページ（`Settings/`） | Services、Models |
 | `Views/`（`MainWindow` を含む） | 表示（`Sections/`・`Controls/`・`Converters/`・`Settings/`）、Win32・トレイ・Mica・フォント・アイコン（`Shell/`） | ViewModels、`Services.Abstractions`、Models |
-| `Composition/`（`App` を含む） | DI の登録（`ServiceRegistration`・`FeatureRegistration`）、ログの設定、単一インスタンス | すべて |
+| `Composition/`（`App` を含む） | DI の登録（`ServiceRegistration`・`FeatureRegistration`・`WeatherRegistration`）、ログの設定、単一インスタンス | すべて |
 
 印と背景画像のウィンドウは XAML を使わない Win32 のウィンドウなので、`Infrastructure/Overlays` に置く（`Views` は `Infrastructure` を参照できないため）。`LayerDependencyTests` は、層の向きに加えて、`Models` が `FeatureLog`・`Serilog` を参照しないこと、`Models` と `Services` がレジストリや現在時刻などを直接使わないこと、`DllImport` を使わないことも検査する。
 
@@ -97,9 +97,19 @@ ViewModel は CommunityToolkit.Mvvm の `[ObservableProperty]`（partial プロ�
 
 `Infrastructure/Desktop/VirtualDesktopReader` が `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops` の `CurrentVirtualDesktop`・`VirtualDesktopIDs`・`Desktops\{GUID}\Name` を読み、`MainWindow` の 500 ms の `DispatcherTimer` が `DesktopViewModel.Refresh` を呼んで反映する。この構造は公式仕様ではないので、想定外の形なら表示を隠すだけにする。デスクトップ名の表示には、内部 COM インターフェース（`IVirtualDesktopManagerInternal`）を使わない。Windows のビルドで定義が変わるためである。全デスクトップ表示とウィンドウのデスクトップ間の移動は、公開の API が無いので内部 COM に頼り、失敗してもその機能だけが止まるようにする。
 
+## 現在の天気
+
+天気の表示は統合した機能から独立しており、`FeatureHost` には載せない。フックも機能スレッドも使わず、Kuroko との排他とも関係が無いためである。登録は `Composition/WeatherRegistration.AddWeather` が行う。
+
+- `Services/Weather/WeatherService` は `BackgroundService` であり、ViewModel が読む `IWeatherMonitor` でもある。ループは、表示が有効な間は 15 秒ごとに壁時計を調べ、無効な間は無期限に待つので、無効時は位置の取得・通信・定期処理が起きない。`RequestRefresh`（設定の変更後）は、実行中の待ちや取得を取り消す。`Changed` は任意のスレッドで起きる。
+- 1 回の取得は `WeatherFetcher` が行う。地域は手動指定があればそれを使い、無ければ `ILocationProvider`（`Infrastructure/Weather/WindowsLocationProvider`、WinRT の `Geolocator`）が現在地を返し、小数 2 桁に丸めてから送る。天気と地域の検索は Open-Meteo（`OpenMeteoClient`）、現在地の地域名は BigDataCloud（`RegionNameClient`）から取る。地域名の取得に失敗したら、代わりに座標を表示する。
+- 次の更新は、成功の 10 分後である。失敗の後は 1・2・4・8 分、以後 10 分で再試行し、位置情報の拒否は 1 分後に再試行する。値の表示は取得から 1 時間までである。
+- HTTP のクライアントは例外を投げ、`WeatherFetcher` が `WeatherFailure` に変える。`WeatherService` は想定外の例外も捕まえる。`BackgroundService` から例外が漏れるとホスト全体が止まるためである。
+- 名前付き `HttpClient` の `weather` は、ループバック専用の `scrape` と違い、OS のプロキシ設定に従う。座標と地域名はログに書かず、天気と現在地は保存しない。HTTP クライアントは 10 秒で打ち切る。地域名の取得は 3 秒で打ち切り、失敗したら座標を表示する。位置情報は 10 分以内のキャッシュを許し、8 秒で打ち切る。丸めた座標と言語が変わらない間は、前回の地域名を再利用する。
+
 ## ランタイムと SDK
 
-- ランタイムは .NET 11、言語は C# 15。両プロジェクトとも `net11.0-windows` を対象にし、`LangVersion` は指定せず TFM の既定に任せる（TFM と言語版の対応を二重に管理しないため）。
+- ランタイムは .NET 11、言語は C# 15。両プロジェクトとも `net11.0-windows10.0.22000.0` を対象にし、`LangVersion` は指定せず TFM の既定に任せる（TFM と言語版の対応を二重に管理しないため）。TFM に OS の版を指定するのは、NuGet パッケージを足さずに WinRT の `Geolocator` を呼ぶためである。22000 は Windows 11 の最初のビルドで、対象 OS と一致する。これで Windows SDK の投影（`Microsoft.Windows.SDK.NET.dll`）が加わり、公開した `DeskSteward.exe` は 89,242,023 バイトから 108,428,799 バイトに増えた（約 19 MB。.NET SDK 11.0.101 で実測）。
 - `global.json` は `version` を `11.0.101`、`rollForward` を `latestFeature`、`allowPrerelease` を `false` にしている。下限を 11.0.101 にしたのは、CVE の修正を含むこの版より古い SDK でビルドさせないためである。`latestFeature` は下限以降の 11.0.1xx から 11.0.9xx までを許し 12 以降へは進まない。主版 11 を示しつつ、新しい SDK を使うだけなら `global.json` の書き換えは要らない。`latestMajor` は SDK 12 でも通ってしまい主版を示せず、`disable` は SDK の更新のたびに書き換えが要る。
 - 対応する SDK が無い環境では、`dotnet build` が「A compatible .NET SDK was not found」と要求した版・`global.json` の場所を出して止まる。
 
@@ -211,5 +221,6 @@ Win32 の呼び出しは `[LibraryImport]` で、画面用は `Views/Shell/Nativ
 - `RepositoryConventionTests` が、旧名を許可リストのファイル以外に書いていないこと、コメントと `.ja.md` 以外の `.md` に日本語が無いこと、対訳の `##`・`###` の見出し数が一致することを固定する。
 - `LegacyDataImporterTests` が、引き継ぎの対象・上書きしないこと・旧データを変えないこと・失敗後の再試行を固定する。テストは GUID を含むレジストリキーと一時フォルダーを使う。
 - `UiCultureTests` が、`ja-JP` では日本語、`en-US` と `fr-FR` では英語の文言になることを固定する。
-- `PublishConfigurationTests` が、公開設定の各プロパティの値、素の `RuntimeIdentifier`・`SelfContained` が未設定であること、アイコンが `Content` でなく `EmbeddedResource`（`LogicalName` が `AppIconResource.ResourceName` と一致）であること、両プロジェクトの TFM が `net11.0-windows` であること、.NET に連動するパッケージ（`System.Management`・`Microsoft.Extensions.Hosting`・`Microsoft.Extensions.Http`）が 11.x であること、`global.json` が主版 11・`latestFeature`・`allowPrerelease=false` であることを固定する。
+- `PublishConfigurationTests` が、公開設定の各プロパティの値、素の `RuntimeIdentifier`・`SelfContained` が未設定であること、アイコンが `Content` でなく `EmbeddedResource`（`LogicalName` が `AppIconResource.ResourceName` と一致）であること、両プロジェクトの TFM が `net11.0-windows10.0.22000.0` であること、.NET に連動するパッケージ（`System.Management`・`Microsoft.Extensions.Hosting`・`Microsoft.Extensions.Http`）が 11.x であること、`global.json` が主版 11・`latestFeature`・`allowPrerelease=false` であることを固定する。
+- `WeatherServiceTests` が、天気の更新と再試行の時刻を固定する。更新は 10 分ごと、失敗の再試行は 1・2・4・8 分で上限 10 分、位置情報の拒否は 1 分後、値の失効は取得から 1 時間、時計の巻き戻しで値を消して取得し直すこと、無効化で進行中の取得を取り消すこと。ほかの `Weather` のテストが、取得・解析・型を固定する。
 - `AppIconResourceTests` が、埋め込みアイコンがアセンブリから読めることと、そのバイト列がリポジトリの `Assets\app.ico` と一致することを固定する。

@@ -1,9 +1,12 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using DeskSteward.Models.Display;
 using DeskSteward.Models.Localization;
+using DeskSteward.Models.Weather;
 using DeskSteward.Tests.Support;
 using DeskSteward.Views.Sections;
 
@@ -39,6 +42,122 @@ public sealed class SectionRenderingTests(WpfFixture wpf)
 
     private static string[] Read<T>(SectionTestHost host) where T : FrameworkElement, new() =>
         SectionTestHost.ReadTexts(host.Build<T>());
+
+    private static WeatherReading Reading() => new(
+        new WeatherRegion("Tokyo", "Japan", new GeoPoint(35.69, 139.69)),
+        WeatherCondition.Clear, IsDay: true, 12.3, DateTimeOffset.UtcNow);
+
+    [Fact]
+    public async Task WeatherSection_WithReading_ShowsWeatherRegionAndAttribution()
+    {
+        using var host = new SectionTestHost(wpf);
+        host.Weather.Publish(WeatherState.Available(Reading()));
+
+        var texts = await wpf.RunAsync(() => Read<WeatherSection>(host));
+
+        Assert.Contains("晴れ", texts);
+        Assert.Contains("12.3°C", texts);
+        Assert.Contains("Tokyo", texts);
+        Assert.Contains("Open-Meteo.com", texts);
+    }
+
+    [Fact]
+    public async Task WeatherSection_Disabled_IsCollapsed()
+    {
+        using var host = new SectionTestHost(wpf);
+
+        var height = await wpf.RunAsync(() => host.Build<WeatherSection>().DesiredSize.Height);
+
+        Assert.Equal(0, height);
+    }
+
+    [Theory]
+    [InlineData(WeatherFailure.ServiceUnavailable, "天気を取得できません", false)]
+    [InlineData(WeatherFailure.LocationUnavailable, "現在地を特定できません。⚙ の「天気」で地域を指定できます", false)]
+    [InlineData(WeatherFailure.LocationDenied, "位置情報が許可されていません。Windows の設定で許可するか、⚙ の「天気」で地域を指定してください", true)]
+    public async Task WeatherSection_Unavailable_ShowsMessageAndLinkOnlyWhenDenied(
+        WeatherFailure failure, string message, bool hasLink)
+    {
+        using var host = new SectionTestHost(wpf);
+        host.Weather.Publish(WeatherState.Unavailable(failure));
+
+        var (texts, links) = await wpf.RunAsync(() =>
+        {
+            var shown = VisibleTextBlocks(host.Build<WeatherSection>());
+            return (
+                shown.SelectMany(SectionTestHost.ReadTexts).ToArray(),
+                shown.SelectMany(t => t.Inlines.OfType<Hyperlink>()).Select(l => l.NavigateUri.OriginalString).ToArray());
+        });
+
+        Assert.Equal(hasLink ? [message, "Windows の位置情報の設定を開く"] : [message], texts);
+        Assert.Equal(hasLink ? ["ms-settings:privacy-location"] : [], links);
+    }
+
+    [Theory]
+    [InlineData(WeatherFailure.ServiceUnavailable)]
+    [InlineData(WeatherFailure.LocationUnavailable)]
+    [InlineData(WeatherFailure.LocationDenied)]
+    public async Task WeatherSection_UnavailableAtWidth260_WrapsWithoutClipping(WeatherFailure failure)
+    {
+        const double width = 260;
+        using var host = new SectionTestHost(wpf);
+        host.Weather.Publish(WeatherState.Unavailable(failure));
+
+        var blocks = await wpf.RunAsync(() =>
+        {
+            var section = host.Build<WeatherSection>();
+            section.Measure(new Size(width, double.PositiveInfinity));
+            section.Arrange(new Rect(0, 0, width, section.DesiredSize.Height));
+            section.UpdateLayout();
+            return VisibleTextBlocks(section).Select(t => (
+                t.TextWrapping,
+                Right: t.TranslatePoint(new Point(t.ActualWidth, 0), section).X,
+                Clip: LayoutInformation.GetLayoutClip(t))).ToArray();
+        });
+
+        Assert.NotEmpty(blocks);
+        Assert.All(blocks, block =>
+        {
+            Assert.Equal(TextWrapping.Wrap, block.TextWrapping);
+            Assert.InRange(block.Right, 1, width);
+            Assert.Null(block.Clip);
+        });
+    }
+
+    [Fact]
+    public async Task WeatherFailure_LeavesOtherSectionsUnchanged()
+    {
+        using var host = new SectionTestHost(wpf);
+        await host.ApplyAsync(SampleSnapshots.Full());
+        string[] Others() =>
+        [
+            .. Read<MemorySection>(host), .. Read<ProcessMemorySection>(host),
+            .. Read<CpuSection>(host), .. Read<GpuSection>(host),
+            .. Read<TemperatureSection>(host), .. Read<DiskSection>(host),
+            .. Read<NetworkTotalSection>(host), .. Read<NetworkProcessSection>(host),
+        ];
+        var before = await wpf.RunAsync(Others);
+
+        host.Weather.Publish(WeatherState.Unavailable(WeatherFailure.ServiceUnavailable));
+        var after = await wpf.RunAsync(Others);
+
+        Assert.Equal(before, after);
+    }
+
+    // The window is never shown, so IsVisible is always false; follow Visibility up to the root instead.
+    private static TextBlock[] VisibleTextBlocks(FrameworkElement root) =>
+        [.. Descendants(root).OfType<TextBlock>().Where(IsShown)];
+
+    private static bool IsShown(DependencyObject node)
+    {
+        for (DependencyObject? current = node; current is not null; current = VisualTreeHelper.GetParent(current))
+        {
+            if (current is UIElement { Visibility: not Visibility.Visible })
+                return false;
+        }
+
+        return true;
+    }
 
     [Fact]
     public async Task Sections_InitialSnapshot_ShowPlaceholders()

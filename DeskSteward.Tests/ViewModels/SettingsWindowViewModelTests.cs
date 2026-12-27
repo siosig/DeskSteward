@@ -1,5 +1,7 @@
+using DeskSteward.Models.Weather;
 using DeskSteward.Services.Abstractions;
 using DeskSteward.Tests.Support.Features;
+using DeskSteward.Tests.Weather;
 using DeskSteward.ViewModels;
 using DeskSteward.ViewModels.Settings;
 
@@ -8,11 +10,14 @@ namespace DeskSteward.Tests.ViewModels;
 public sealed class SettingsWindowViewModelTests
 {
     private readonly FakeFeatureHost _host = new();
+    private readonly WeatherTestSettings _weatherSettings = new();
+    private readonly FakeWeatherMonitor _monitor = new();
 
     private SettingsWindowViewModel Create()
     {
         var viewModel = new SettingsWindowViewModel(
-            _host, new InlineUiDispatcher(), new FakeSettingsDialogs(), new FontSettingsViewModel(new NullSettings(), new NullFonts()));
+            _host, new InlineUiDispatcher(), new FakeSettingsDialogs(), new FontSettingsViewModel(new NullSettings(), new NullFonts()),
+            new WeatherPageViewModel(_weatherSettings, _monitor, new FakeRegionSearch()));
         viewModel.Initialize();
         return viewModel;
     }
@@ -38,6 +43,28 @@ public sealed class SettingsWindowViewModelTests
 
         Assert.Equal(1, _host.ApplyCount);
         Assert.Equal(1, closeRequests);
+    }
+
+    [Fact]
+    public void Initialize_LoadsTheWeatherPage()
+    {
+        _weatherSettings.Weather = new WeatherSettings(true, null);
+
+        using SettingsWindowViewModel viewModel = Create();
+
+        Assert.True(viewModel.Weather.IsEnabled);
+    }
+
+    [Fact]
+    public async Task Apply_SavesWeatherEvenIfTheFeatureHostFails()
+    {
+        using SettingsWindowViewModel viewModel = Create();
+        viewModel.Weather.IsEnabled = true;
+        _host.ApplyFailure = new InvalidOperationException("boom");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => viewModel.ApplyCommand.ExecuteAsync(null));
+
+        Assert.True(_weatherSettings.Weather.IsEnabled);
     }
 
     [Fact]
@@ -75,6 +102,8 @@ public sealed class SettingsWindowViewModelTests
         public double FontSize { get; set; } = 12;
 
         public bool IsCalendarExpanded { get; set; }
+
+        public WeatherSettings Weather { get; set; } = WeatherSettings.Default;
 
         public void Save()
         {

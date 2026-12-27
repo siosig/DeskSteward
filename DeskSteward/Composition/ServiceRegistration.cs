@@ -44,7 +44,7 @@ internal static class ServiceRegistration
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
 
-        return services.AddFeatures().AddScraping();
+        return services.AddFeatures().AddWeather(application).AddScraping();
     }
 
     private static IServiceCollection AddScraping(this IServiceCollection services)

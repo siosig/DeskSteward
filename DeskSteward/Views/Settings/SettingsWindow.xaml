@@ -36,6 +36,9 @@
             <TabItem Header="{x:Static loc:UiStrings.General_Title}">
                 <settings:GeneralPage DataContext="{Binding General}"/>
             </TabItem>
+            <TabItem Header="{x:Static loc:UiStrings.Weather_Title}">
+                <settings:WeatherPage DataContext="{Binding Weather}"/>
+            </TabItem>
             <TabItem Header="{x:Static loc:UiStrings.Priority_Title}">
                 <settings:PriorityPage DataContext="{Binding Priority}"/>
             </TabItem>

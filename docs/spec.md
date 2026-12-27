@@ -1,5 +1,5 @@
 ---
-description: "User-facing specification of DeskSteward (display sections, title bar, tray, settings window, IME indicator and background image, power mode, process priority, all desktops, startup apps, hotkeys, /powertoggle, metric sources, deliverables, storage, legacy data import, display language, logs). Read it when checking behavior, defaults, or the valid ranges of settings."
+description: "User-facing specification of DeskSteward (display sections, weather, title bar, tray, settings window, IME indicator and background image, power mode, process priority, all desktops, startup apps, hotkeys, /powertoggle, metric sources, deliverables, storage, legacy data import, display language, logs). Read it when checking behavior, defaults, or the valid ranges of settings."
 updated: 2026-12-27
 ---
 
@@ -7,7 +7,7 @@ updated: 2026-12-27
 
 ## Overview
 
-DeskSteward is a WPF desktop widget that continuously shows Windows system metrics (CPU, memory, GPU, disk, network, temperature). It periodically scrapes the Prometheus-format endpoints exposed by windows_exporter and LibreHardwareMonitor and displays the values. It also provides a Japanese IME state indicator and background image, power mode switching, process priority rules, show-on-all-desktops rules, startup apps, and global hotkeys (the "integrated features" below).
+DeskSteward is a WPF desktop widget that continuously shows Windows system metrics (CPU, memory, GPU, disk, network, temperature). It periodically scrapes the Prometheus-format endpoints exposed by windows_exporter and LibreHardwareMonitor and displays the values. It also provides a Japanese IME state indicator and background image, power mode switching, process priority rules, show-on-all-desktops rules, startup apps, and global hotkeys (the "integrated features" below). It can also show the current weather and temperature of the region you are in (disabled initially; see "Weather").
 
 - Target OS: Windows 11 x64
 - Target CPU: x86-64-v2 or later (any PC that meets the Windows 11 requirements qualifies)
@@ -25,6 +25,7 @@ The main window lays out the following sections from top to bottom (`MainWindow.
 
 | Section | Content |
 | --- | --- |
+| Weather | Current weather, temperature, and region name (`WeatherSection`). Shown above the date and calendar frame only while the weather display is enabled, and not affected by expanding or collapsing the calendar (see "Weather") |
 | Date and time | Current date and time (`DateTimeSection`). The heading is `📅 Date & time` (`📅 日付と時刻` in the Japanese UI) |
 | Calendar | Calendar with month navigation. Clicking the heading expands or collapses it. A faint analog clock with a second hand is drawn behind the weekdays and dates (`AnalogClock`). For legibility, the hour hand is blue and the minute hand red, both drawn darker than the dial, and the second hand is white. When the date changes, the "today" highlight moves, and if the current month was shown, the calendar follows to the new month (`CalendarSection`). Weekdays are `Su` to `Sa` (`日` to `土` in the Japanese UI) |
 | Memory | Used, total, and usage percentage of physical memory and the pagefile (`MemorySection`) |
@@ -82,6 +83,7 @@ The ⚙ button and `Settings` in the tray open the same settings window (titled 
 | --- | --- |
 | `Font` | Font name and size (8 to 24). A selection is saved and applied immediately. `Cancel` does not revert it |
 | `General` | Indicator visibility, size, opacity (step 0.05), X and Y offsets, IME ON text, and IME OFF text. Background image visibility, size, opacity, image file (browse and clear), reset to the default position, and a note about dragging. Log level (6 levels) |
+| `Weather` | Weather display on/off with a note on what is sent, current region, return to the Windows location, region search and candidates, link to the Windows location settings, data attribution |
 | `Priority rules` | Feature on/off, rule list (process name, priority, E-cores only, enabled), polling interval, warning about denied attempts |
 | `All desktops` | Feature on/off, rule list (process name, enabled, status), reason why it is unavailable |
 | `Startup apps` | Feature on/off, list (program, enabled, placement, result) |
@@ -277,6 +279,31 @@ While at least one automatically running feature is enabled, this app also holds
 - A URL must be an absolute http or https URL; if it is invalid, the default is used and a warning is logged. Scrape intervals are clamped to 250 to 60000 ms.
 - `ScrapeHostedService` performs the scraping without a proxy (the sources are always on loopback).
 
+## Weather
+
+The weather display is disabled initially. While it is disabled, the app does not obtain the position, sends nothing, runs no periodic processing, and shows nothing. It is enabled on the `Weather` tab of the settings window. A failure here does not affect the other sections.
+
+The target region comes from the Windows location service. A region chosen manually takes precedence, and the Windows location is then not used. The weather tab takes effect with `OK` or `Apply` (which saves it) and is discarded by `Cancel`. While the check box on the tab is on, a region search sends the entered text even before the settings are saved. Applying while the weather is unavailable retries at once.
+
+| Destination | Data sent | When |
+| --- | --- | --- |
+| Open-Meteo forecast (`api.open-meteo.com`) | Coordinates rounded to two decimals (about 1 km) | At each update |
+| Open-Meteo geocoding (`geocoding-api.open-meteo.com`) | Search text and language (`ja` or `en`). In the Japanese UI, a variant of the text with `市` added or the trailing `市`, `区`, `町`, or `村` removed is also sent | When a region is searched |
+| BigDataCloud (`api.bigdatacloud.net`) | Rounded coordinates of the position obtained from Windows, and language. Coordinates of a manually chosen region are never sent | When the region name of a new position is needed |
+
+All requests use HTTPS and the proxy settings of the OS. No registration or key is needed. If the region name cannot be obtained, the coordinates are shown instead.
+
+The section shows a symbol and name of the weather (clear, partly cloudy, cloudy, fog, drizzle, rain, snow, thunderstorm, or unknown), the temperature in °C with one decimal, the region name, and a link to `Open-Meteo.com`. The tooltip shows the full region name and the update time.
+
+| Item | Behavior |
+| --- | --- |
+| Update interval | 10 minutes |
+| Retry after a failure | After 1, 2, 4, and 8 minutes, then every 10 minutes. While location access is denied, every 1 minute |
+| Expiry | A value is shown for up to 1 hour after it was fetched. After that, a message replaces it. When location access is denied, the value is removed at once |
+| Messages without a value | Loading, weather unavailable, location could not be determined, or location access is off (with a link to the Windows location settings) |
+
+Data attribution: weather data by [Open-Meteo.com](https://open-meteo.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), place names from [GeoNames](https://www.geonames.org/), and region names of the current position from [BigDataCloud](https://www.bigdatacloud.com/). The free API of Open-Meteo is for non-commercial use.
+
 ## Deliverables
 
 - The deliverable is a single file, `DeskSteward.exe`. It is self-contained, including the .NET 11 runtime, with the icon and the default background image embedded in the exe. The `.pdb` is not published.
@@ -296,8 +323,15 @@ Basic settings are saved in the registry under `HKEY_CURRENT_USER\Software\DeskS
 | `FontFamilyName` | REG_SZ | Font name |
 | `FontSize` | REG_SZ | Font size (invariant culture string) |
 | `IsCalendarExpanded` | REG_DWORD | Calendar state (1 is expanded) |
+| `IsWeatherEnabled` | REG_DWORD | Weather display (1 is enabled; disabled if missing or not a DWORD) |
+| `WeatherRegionName` | REG_SZ | Name of the manually chosen region |
+| `WeatherRegionDetail` | REG_SZ | Parent administrative areas (may be empty) |
+| `WeatherRegionLatitude` | REG_SZ | Latitude (invariant culture string) |
+| `WeatherRegionLongitude` | REG_SZ | Longitude (invariant culture string) |
 
 `WindowPositionStore.Save()` writes `Left`, `Top`, and `Width` (all REG_DWORD) to the same key. `AppSettings.Load()` also reads the source URLs and scrape intervals (`WindowsExporterUrl`, `LhmUrl`, `WindowsExporterIntervalMs`, `LhmIntervalMs`) from that key. The app does not write them.
+
+The four `WeatherRegion` values exist only while a region is chosen manually. If the name is blank or a coordinate is missing or invalid, the Windows location is used and a warning is logged. Fetched weather and the current position are not saved.
 
 ### Settings of the integrated features
 
@@ -358,4 +392,5 @@ Serilog writes to `%LOCALAPPDATA%\DeskSteward\logs\` (file name `desksteward-<da
 - The minimum level is Information (Warning for the `Microsoft` and `System` namespaces).
 - Logs of the integrated features follow the log level on the `General` tab of the settings window (default Warning).
 - Passwords, clipboard contents, and macro bodies are not logged.
+- Coordinates, region names, and region search text are not logged.
 - If loading the basic settings reverted any value to its default, it is logged as Warning at startup.

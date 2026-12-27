@@ -19,7 +19,7 @@ A lightweight desktop helper for Windows 11 (WPF / .NET 11). Besides a system mo
 
 ## Overview
 
-DeskSteward depends on exactly two other pieces of software, both running locally on your machine. It never talks to the network beyond your own loopback address.
+DeskSteward depends on exactly two other pieces of software, both running locally on your machine. It never talks to the network beyond your own loopback address, unless you turn on the [weather display](#integrated-features), which is off by default (see [Security notes](#security-notes)).
 
 All on-screen text (main window, tray menu, settings, dialogs, and notifications) is in Japanese when the Windows display language is Japanese, and in English otherwise. Proper nouns, units, and technical names are not translated. Logs and installer messages are in English.
 
@@ -36,7 +36,7 @@ flowchart LR
     WM -->|HTTP GET every 5s<br/>port 8085| LHM[LibreHardwareMonitor]
 ```
 
-DeskSteward never opens a listening port of its own; it only makes outbound HTTP requests to these two local services.
+DeskSteward never opens a listening port of its own; it only makes outbound HTTP requests to these two local services, plus, only when the weather display is turned on, HTTPS requests to the services listed in [Security notes](#security-notes).
 
 ## Requirements
 
@@ -180,15 +180,17 @@ The following features, formerly provided by the separate Kuroko app, are part o
 | Show on all desktops | Sets the apps you list to "Show on all desktops" for virtual desktops (up to 30) |
 | Startup apps | Launches the registered programs when DeskSteward starts and restores their saved position, size, virtual desktop, and window state (up to 30) |
 | Global hotkeys | Binds key combinations to launching an app, URL, or folder, or to internal commands (volume, power, window operations, virtual desktops, text pasting, and more). One key can run up to 50 internal commands in order |
+| Current weather | Shows the current weather and temperature (°C) of your region above the calendar, from the Windows location or a region you choose |
 
 ### Settings window
 
-Open it with ⚙ in the main window or `Settings` in the tray menu. It has six tabs.
+Open it with ⚙ in the main window or `Settings` in the tray menu. It has seven tabs.
 
 | Tab | What you configure |
 | --- | --- |
 | Font | Display font and size (saved as soon as you choose) |
 | General | IME indicator, background image, log level |
+| Weather | Turning the weather display on or off, the region (searched by name, or the Windows location) |
 | Priority rules | Feature switch, rules, polling interval |
 | All desktops | Feature switch, rules, status |
 | Startup apps | Feature switch, programs, arguments, window placement (takes effect at the next start) |
@@ -264,6 +266,11 @@ Settings live in the registry at `HKEY_CURRENT_USER\Software\DeskSteward`. Missi
 | `FontFamilyName` | String | `Cascadia Mono` | Display font |
 | `FontSize` | String | `11` | Font size (clamped to 8–24) |
 | `IsCalendarExpanded` | DWORD | `0` | Whether the calendar section starts expanded |
+| `IsWeatherEnabled` | DWORD | `0` | Whether the weather display is on (`1`) |
+| `WeatherRegionName` | String | (none) | Name of the chosen region; when no region value is set, the Windows location is used |
+| `WeatherRegionDetail` | String | (none) | Upper administrative areas and country of the chosen region |
+| `WeatherRegionLatitude` | String | (none) | Latitude of the chosen region |
+| `WeatherRegionLongitude` | String | (none) | Longitude of the chosen region |
 
 Restart DeskSteward after changing any value for it to take effect. Example: poll windows_exporter every 2 seconds instead of 1, and exclude the (comparatively expensive) `process` collector by querying it directly:
 
@@ -282,6 +289,17 @@ Neither endpoint requires authentication. With the `process` collector enabled, 
 - windows_exporter must always be bound to `127.0.0.1` — never add a firewall exception for it.
 - LibreHardwareMonitor's bind address restriction is unconfirmed, so the firewall rule from the setup steps above is what actually keeps it off the network — keep it in place.
 - If you need to view these values from another machine, tunnel over SSH rather than exposing the ports directly.
+
+The weather display is off by default. While it is off, DeskSteward does not read your location or contact any weather service. Turning it on sends the following over HTTPS.
+
+| Destination | What is sent |
+| --- | --- |
+| [Open-Meteo](https://open-meteo.com/) | Your position rounded to two decimal places (about 1 km), to get the weather; the region names you search for. Searching works as soon as the checkbox is ticked, even before you save |
+| [BigDataCloud](https://www.bigdatacloud.com/) | The rounded position, to look up the region name. Only the location reported by Windows is sent, never the coordinates of a region you chose |
+
+- The free Open-Meteo API is for **non-commercial use** only ([terms](https://open-meteo.com/en/terms)). Its terms also set request limits and state that access logs, which can include coordinates, are kept for 90 days. If you use DeskSteward commercially, leave the weather display off or check the terms first.
+- BigDataCloud's free reverse geocoding is limited to converting the current location of the device that sends the request ([fair use policy](https://www.bigdatacloud.com/support/fair-use-policy-for-free-client-side-reverse-geocoding-api)). If the lookup fails, the coordinates are shown instead of a region name.
+- Weather data by [Open-Meteo.com](https://open-meteo.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)); region search data by [GeoNames](https://www.geonames.org/).
 
 ## Troubleshooting
 

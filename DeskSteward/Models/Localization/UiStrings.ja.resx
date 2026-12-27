@@ -823,4 +823,29 @@
   <data name="Trend_GpuUsage" xml:space="preserve"><value>GPU 使用率の推移</value></data>
   <data name="Trend_MemoryUsage" xml:space="preserve"><value>メモリ使用率の推移</value></data>
   <data name="Trend_MotherboardTemperature" xml:space="preserve"><value>マザーボード温度の推移</value></data>
+  <data name="Weather_Clear" xml:space="preserve"><value>晴れ</value></data>
+  <data name="Weather_PartlyCloudy" xml:space="preserve"><value>晴れ時々曇り</value></data>
+  <data name="Weather_Cloudy" xml:space="preserve"><value>曇り</value></data>
+  <data name="Weather_Fog" xml:space="preserve"><value>霧</value></data>
+  <data name="Weather_Drizzle" xml:space="preserve"><value>霧雨</value></data>
+  <data name="Weather_Rain" xml:space="preserve"><value>雨</value></data>
+  <data name="Weather_Snow" xml:space="preserve"><value>雪</value></data>
+  <data name="Weather_Thunderstorm" xml:space="preserve"><value>雷雨</value></data>
+  <data name="Weather_Unknown" xml:space="preserve"><value>不明</value></data>
+  <data name="Weather_Loading" xml:space="preserve"><value>天気を取得中…</value></data>
+  <data name="Weather_ServiceUnavailable" xml:space="preserve"><value>天気を取得できません</value></data>
+  <data name="Weather_LocationUnavailable" xml:space="preserve"><value>現在地を特定できません。⚙ の「天気」で地域を指定できます</value></data>
+  <data name="Weather_LocationDenied" xml:space="preserve"><value>位置情報が許可されていません。Windows の設定で許可するか、⚙ の「天気」で地域を指定してください</value></data>
+  <data name="Weather_Title" xml:space="preserve"><value>天気</value></data>
+  <data name="Weather_Show" xml:space="preserve"><value>現在の天気と気温を表示する</value></data>
+  <data name="Weather_PrivacyNote" xml:space="preserve"><value>有効にすると、約 1 km に丸めた位置を Open-Meteo に送ります。地域を指定しない場合は Windows の位置情報を使い、地域名を調べるために BigDataCloud にも送ります。検索した地域名は Open-Meteo に送ります。</value></data>
+  <data name="Weather_RegionGroup" xml:space="preserve"><value>地域</value></data>
+  <data name="Weather_AutomaticRegion" xml:space="preserve"><value>自動（Windows の位置情報）</value></data>
+  <data name="Weather_UseWindowsLocation" xml:space="preserve"><value>位置情報に戻す</value></data>
+  <data name="Weather_Search" xml:space="preserve"><value>検索</value></data>
+  <data name="Weather_NoCandidates" xml:space="preserve"><value>該当する地域がありません。別の表記で試してください</value></data>
+  <data name="Weather_SearchFailed" xml:space="preserve"><value>地域を検索できませんでした</value></data>
+  <data name="Weather_OpenLocationSettings" xml:space="preserve"><value>Windows の位置情報の設定を開く</value></data>
+  <data name="Weather_Attribution" xml:space="preserve"><value>気象データ: Open-Meteo.com</value></data>
+  <data name="Weather_UpdatedAt" xml:space="preserve"><value>更新: {0}</value></data>
 </root>

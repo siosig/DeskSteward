@@ -298,6 +298,31 @@ internal static class UiStrings
     public static string Trend_GpuUsage => Get(nameof(Trend_GpuUsage));
     public static string Trend_MemoryUsage => Get(nameof(Trend_MemoryUsage));
     public static string Trend_MotherboardTemperature => Get(nameof(Trend_MotherboardTemperature));
+    public static string Weather_Clear => Get(nameof(Weather_Clear));
+    public static string Weather_PartlyCloudy => Get(nameof(Weather_PartlyCloudy));
+    public static string Weather_Cloudy => Get(nameof(Weather_Cloudy));
+    public static string Weather_Fog => Get(nameof(Weather_Fog));
+    public static string Weather_Drizzle => Get(nameof(Weather_Drizzle));
+    public static string Weather_Rain => Get(nameof(Weather_Rain));
+    public static string Weather_Snow => Get(nameof(Weather_Snow));
+    public static string Weather_Thunderstorm => Get(nameof(Weather_Thunderstorm));
+    public static string Weather_Unknown => Get(nameof(Weather_Unknown));
+    public static string Weather_Loading => Get(nameof(Weather_Loading));
+    public static string Weather_ServiceUnavailable => Get(nameof(Weather_ServiceUnavailable));
+    public static string Weather_LocationUnavailable => Get(nameof(Weather_LocationUnavailable));
+    public static string Weather_LocationDenied => Get(nameof(Weather_LocationDenied));
+    public static string Weather_Title => Get(nameof(Weather_Title));
+    public static string Weather_Show => Get(nameof(Weather_Show));
+    public static string Weather_PrivacyNote => Get(nameof(Weather_PrivacyNote));
+    public static string Weather_RegionGroup => Get(nameof(Weather_RegionGroup));
+    public static string Weather_AutomaticRegion => Get(nameof(Weather_AutomaticRegion));
+    public static string Weather_UseWindowsLocation => Get(nameof(Weather_UseWindowsLocation));
+    public static string Weather_Search => Get(nameof(Weather_Search));
+    public static string Weather_NoCandidates => Get(nameof(Weather_NoCandidates));
+    public static string Weather_SearchFailed => Get(nameof(Weather_SearchFailed));
+    public static string Weather_OpenLocationSettings => Get(nameof(Weather_OpenLocationSettings));
+    public static string Weather_Attribution => Get(nameof(Weather_Attribution));
+    public static string Weather_UpdatedAt => Get(nameof(Weather_UpdatedAt));
 
     private static string Get(string name) => ResourceManager.GetString(name, CultureInfo.CurrentUICulture) ?? name;
 }

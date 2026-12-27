@@ -14,6 +14,8 @@ internal sealed class FakeFeatureHost : IFeatureHost
 
     public int ApplyCount { get; private set; }
 
+    public Exception? ApplyFailure { get; set; }
+
     public List<string> BlockedProcesses { get; } = [];
 
     public FeatureStatus Status { get; private set; } = new(IsKurokoRunning: false);
@@ -39,7 +41,7 @@ internal sealed class FakeFeatureHost : IFeatureHost
         ApplyCount++;
         edit(Settings);
         Settings.Clamp();
-        return Task.CompletedTask;
+        return ApplyFailure is null ? Task.CompletedTask : Task.FromException(ApplyFailure);
     }
 
     public void SetKurokoRunning(bool running)

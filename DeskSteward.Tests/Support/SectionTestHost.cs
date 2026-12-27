@@ -9,6 +9,7 @@ using DeskSteward.Infrastructure.Settings;
 using DeskSteward.Models;
 using DeskSteward.Models.Display;
 using DeskSteward.Services.Abstractions;
+using DeskSteward.Tests.Support.Features;
 using DeskSteward.ViewModels;
 using DeskSteward.Views.Sections;
 
@@ -40,10 +41,12 @@ public sealed class SectionTestHost : IDisposable
         _viewModel = new MainViewModel(
                         new CalendarViewModel(settings),
             new DesktopViewModel(new VirtualDesktopReader()),
-            new NoSettingsWindow());
+            new NoSettingsWindow(),
+            new WeatherViewModel(Weather, new InlineUiDispatcher()));
 
     }
 
+    internal FakeWeatherMonitor Weather { get; } = new();
     public IReadOnlyList<AppliedSnapshot> Applied => _applied;
     public ConnectionState ConnectionState => _viewModel.Connection.State;
     public string ConnectionTooltip => _viewModel.Connection.Tooltip;
@@ -81,6 +84,7 @@ public sealed class SectionTestHost : IDisposable
         : section == typeof(TemperatureSection) ? _viewModel.Temperature
         : section == typeof(DiskSection) ? _viewModel.Disk
         : section == typeof(NetworkTotalSection) || section == typeof(NetworkProcessSection) ? _viewModel.Network
+        : section == typeof(WeatherSection) ? _viewModel.Weather
         : _viewModel;
 
     /// <summary>Must be called on the UI thread. The window is never shown, so Loaded does not run.</summary>

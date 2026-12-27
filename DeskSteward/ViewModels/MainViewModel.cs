@@ -11,11 +11,13 @@ public sealed partial class MainViewModel
     private readonly MetricTrends _trends = new();
     private readonly ISettingsWindowOpener _settingsWindow;
 
-    public MainViewModel(CalendarViewModel calendar, DesktopViewModel desktop, ISettingsWindowOpener settingsWindow)
+    public MainViewModel(CalendarViewModel calendar, DesktopViewModel desktop, ISettingsWindowOpener settingsWindow,
+        WeatherViewModel weather)
     {
         _settingsWindow = settingsWindow;
         Calendar = calendar;
         Desktop = desktop;
+        Weather = weather;
         Memory = new(_trends.MemoryUsage);
         Cpu = new(_trends.CpuUsage);
         Gpu = new(_trends.GpuUsage);
@@ -31,6 +33,7 @@ public sealed partial class MainViewModel
     public NetworkViewModel Network { get; } = new();
     public CalendarViewModel Calendar { get; }
     public DesktopViewModel Desktop { get; }
+    public WeatherViewModel Weather { get; }
 
     [RelayCommand]
     private void OpenSettings() => _settingsWindow.Open();

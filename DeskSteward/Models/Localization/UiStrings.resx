@@ -823,4 +823,29 @@
   <data name="Trend_GpuUsage" xml:space="preserve"><value>GPU usage trend</value></data>
   <data name="Trend_MemoryUsage" xml:space="preserve"><value>Memory usage trend</value></data>
   <data name="Trend_MotherboardTemperature" xml:space="preserve"><value>Motherboard temperature trend</value></data>
+  <data name="Weather_Clear" xml:space="preserve"><value>Clear</value></data>
+  <data name="Weather_PartlyCloudy" xml:space="preserve"><value>Partly cloudy</value></data>
+  <data name="Weather_Cloudy" xml:space="preserve"><value>Cloudy</value></data>
+  <data name="Weather_Fog" xml:space="preserve"><value>Fog</value></data>
+  <data name="Weather_Drizzle" xml:space="preserve"><value>Drizzle</value></data>
+  <data name="Weather_Rain" xml:space="preserve"><value>Rain</value></data>
+  <data name="Weather_Snow" xml:space="preserve"><value>Snow</value></data>
+  <data name="Weather_Thunderstorm" xml:space="preserve"><value>Thunderstorm</value></data>
+  <data name="Weather_Unknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Weather_Loading" xml:space="preserve"><value>Loading weather…</value></data>
+  <data name="Weather_ServiceUnavailable" xml:space="preserve"><value>Weather is unavailable</value></data>
+  <data name="Weather_LocationUnavailable" xml:space="preserve"><value>Your location could not be determined. You can choose a region under ⚙ &gt; Weather</value></data>
+  <data name="Weather_LocationDenied" xml:space="preserve"><value>Location access is off. Allow it in Windows Settings, or choose a region under ⚙ &gt; Weather</value></data>
+  <data name="Weather_Title" xml:space="preserve"><value>Weather</value></data>
+  <data name="Weather_Show" xml:space="preserve"><value>Show the current weather and temperature</value></data>
+  <data name="Weather_PrivacyNote" xml:space="preserve"><value>When enabled, your position rounded to about 1 km is sent to Open-Meteo. Unless you choose a region, the position comes from Windows and is also sent to BigDataCloud to look up the region name. Region names you search for are sent to Open-Meteo.</value></data>
+  <data name="Weather_RegionGroup" xml:space="preserve"><value>Region</value></data>
+  <data name="Weather_AutomaticRegion" xml:space="preserve"><value>Automatic (Windows location)</value></data>
+  <data name="Weather_UseWindowsLocation" xml:space="preserve"><value>Use the Windows location</value></data>
+  <data name="Weather_Search" xml:space="preserve"><value>Search</value></data>
+  <data name="Weather_NoCandidates" xml:space="preserve"><value>No matching region. Try another spelling</value></data>
+  <data name="Weather_SearchFailed" xml:space="preserve"><value>The region search failed</value></data>
+  <data name="Weather_OpenLocationSettings" xml:space="preserve"><value>Open Windows location settings</value></data>
+  <data name="Weather_Attribution" xml:space="preserve"><value>Weather data by Open-Meteo.com</value></data>
+  <data name="Weather_UpdatedAt" xml:space="preserve"><value>Updated: {0}</value></data>
 </root>

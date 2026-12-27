@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using DeskSteward.Infrastructure.Settings;
+using DeskSteward.Models.Weather;
 using DeskSteward.Tests.Support;
 using DeskSteward.Tests.Support.Features;
 using DeskSteward.ViewModels;
@@ -72,7 +73,8 @@ public sealed class BindingErrorTests(WpfFixture wpf)
                 new FakeFeatureHost(),
                 new InlineUiDispatcher(),
                 new FakeSettingsDialogs(),
-                new FontSettingsViewModel(new AppSettings(SettingsRegPath), new AppFontService(Application.Current)));
+                new FontSettingsViewModel(new AppSettings(SettingsRegPath), new AppFontService(Application.Current)),
+                new WeatherPageViewModel(new AppSettings(SettingsRegPath), new FakeWeatherMonitor(), new FakeRegionSearch()));
             var window = new SettingsWindow(viewModel);
             window.Initialize();
             var content = (FrameworkElement)window.Content;
@@ -93,6 +95,7 @@ public sealed class BindingErrorTests(WpfFixture wpf)
     {
         using var host = new SectionTestHost(wpf);
         await host.ApplyAsync(SampleSnapshots.Full());
+        host.Weather.Publish(WeatherState.Unavailable(WeatherFailure.LocationDenied));
 
         var errors = await CollectBindingErrorsAsync(() => wpf.RunAsync(() =>
         {
@@ -103,6 +106,7 @@ public sealed class BindingErrorTests(WpfFixture wpf)
             host.Build<TemperatureSection>();
             host.Build<DiskSection>();
             host.Build<NetworkTotalSection>();
+            host.Build<WeatherSection>();
             return host.Build<NetworkProcessSection>();
         }));
 

@@ -1,5 +1,6 @@
 using Microsoft.Win32;
 using DeskSteward.Models;
+using DeskSteward.Models.Weather;
 using DeskSteward.Infrastructure.Settings;
 using DeskSteward.Services;
 
@@ -91,7 +92,7 @@ public sealed class AppSettingsTests : IDisposable
         using var key = Registry.CurrentUser.OpenSubKey(TestRegPath);
         Assert.NotNull(key);
         Assert.Equal(
-            ["FontFamilyName", "FontSize", "IsCalendarExpanded"],
+            ["FontFamilyName", "FontSize", "IsCalendarExpanded", "IsWeatherEnabled"],
             key.GetValueNames().Order(StringComparer.Ordinal));
         Assert.Equal(RegistryValueKind.String, key.GetValueKind("FontFamilyName"));
         Assert.Equal(RegistryValueKind.String, key.GetValueKind("FontSize"));
@@ -125,6 +126,64 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Equal(2500, settings.LhmIntervalMs);
         Assert.Equal(new Uri("http://127.0.0.1:19182/metrics"), settings.WindowsExporterUrl);
         Assert.Equal(new Uri("http://127.0.0.1:18085/metrics"), settings.LhmUrl);
+        Assert.Empty(settings.LoadWarnings);
+    }
+
+    [Fact]
+    public void Weather_RoundTrip_RestoresEnabledAndRegion()
+    {
+        var region = new WeatherRegion("Chiyoda", "Tokyo, Japan", new GeoPoint(35.69, 139.75));
+        new AppSettings(TestRegPath) { Weather = new WeatherSettings(true, region) }.Save();
+
+        var settings = new AppSettings(TestRegPath);
+        settings.Load();
+
+        Assert.Equal(new WeatherSettings(true, region), settings.Weather);
+        Assert.Empty(settings.LoadWarnings);
+    }
+
+    [Fact]
+    public void Weather_SaveWithoutRegion_DeletesRegionValues()
+    {
+        var region = new WeatherRegion("Chiyoda", "", new GeoPoint(35.69, 139.75));
+        new AppSettings(TestRegPath) { Weather = new WeatherSettings(true, region) }.Save();
+        new AppSettings(TestRegPath) { Weather = new WeatherSettings(true, null) }.Save();
+
+        using var key = Registry.CurrentUser.OpenSubKey(TestRegPath);
+        Assert.DoesNotContain(key!.GetValueNames(), n => n.StartsWith("WeatherRegion", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("Chiyoda", "abc")]
+    [InlineData("Chiyoda", "91")]
+    [InlineData(" ", "35.69")]
+    public void Weather_InvalidRegion_FallsBackWithWarning(string name, string latitude)
+    {
+        using (var key = Registry.CurrentUser.CreateSubKey(TestRegPath))
+        {
+            key.SetValue("WeatherRegionName", name, RegistryValueKind.String);
+            key.SetValue("WeatherRegionLatitude", latitude, RegistryValueKind.String);
+            key.SetValue("WeatherRegionLongitude", "139.75", RegistryValueKind.String);
+        }
+
+        var settings = new AppSettings(TestRegPath);
+        settings.Load();
+
+        Assert.Null(settings.Weather.Region);
+        Assert.Equal(
+            "Weather region is incomplete or invalid; using the Windows location.",
+            Assert.Single(settings.LoadWarnings));
+    }
+
+    [Fact]
+    public void Weather_NoValues_IsDisabledWithoutWarnings()
+    {
+        using (Registry.CurrentUser.CreateSubKey(TestRegPath)) { }
+
+        var settings = new AppSettings(TestRegPath);
+        settings.Load();
+
+        Assert.Equal(WeatherSettings.Default, settings.Weather);
         Assert.Empty(settings.LoadWarnings);
     }
 

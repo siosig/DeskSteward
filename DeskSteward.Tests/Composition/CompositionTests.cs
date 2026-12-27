@@ -17,6 +17,9 @@ using DeskSteward.Tests.Support.Features;
 using DeskSteward.Services.Scraping;
 using DeskSteward.Tests.Support;
 using DeskSteward.ViewModels;
+using DeskSteward.ViewModels.Settings;
+using DeskSteward.Services.Abstractions.Weather;
+using DeskSteward.Services.Weather;
 
 namespace DeskSteward.Tests.Composition;
 
@@ -102,6 +105,11 @@ public sealed class CompositionTests(WpfFixture wpf)
         Assert.Single(provider.GetServices<IHostedService>().OfType<ScrapeHostedService>());
         Assert.NotNull(provider.GetRequiredService<MainViewModel>());
         Assert.NotNull(provider.GetRequiredService<SnapshotPump>());
+        Assert.NotNull(provider.GetRequiredService<SettingsWindowViewModel>());
+        var service = provider.GetRequiredService<WeatherService>();
+        Assert.Same(service, provider.GetRequiredService<IWeatherMonitor>());
+        Assert.Contains(service, provider.GetServices<IHostedService>());
+        Assert.Same(provider.GetRequiredService<OpenMeteoClient>(), provider.GetRequiredService<IRegionSearch>());
     }
 
     [Fact]
