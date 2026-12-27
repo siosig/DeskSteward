@@ -16,6 +16,16 @@ public sealed class ProgramTests
         Assert.Equal(level, command.UiLevel);
     }
 
+    [Fact]
+    public void ParseArguments_WithoutRuntime_SkipsOnlyWhenAsked()
+    {
+        var command = DeskSteward.DependencySetup.Program.ParseArguments(
+            ["configure", "--ui-level", "4", "--without-runtime"]);
+
+        Assert.True(command?.WithoutRuntime);
+        Assert.False(DeskSteward.DependencySetup.Program.ParseArguments(["configure", "--ui-level", "4"])?.WithoutRuntime);
+    }
+
     [Theory]
     [InlineData]
     [InlineData("configure")]

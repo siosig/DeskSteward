@@ -123,7 +123,7 @@ The MSI next to it is an intermediate file.
 ### Option B: Download the zip
 
 1. Download `DeskSteward-vX.Y.Z-win-x64.zip` from the [Releases](../../releases) page.
-2. Extract it anywhere and run `DeskSteward.exe`. The zip contains just that one file, so you can put it in any folder and run it from there. It's self-contained; no .NET runtime install is required.
+2. Extract it anywhere and run `DeskSteward.exe`. It's self-contained; no .NET runtime install is required. The zip also holds `Setup-Dependencies.ps1` and its `dependency-setup` folder, which you need only to set up the dependencies.
 3. Because the executable isn't code-signed, Windows SmartScreen may show an "unrecognized app" warning the first time you run it. Click **More info** → **Run anyway**. This is expected for an unsigned open-source binary — there's no code-signing certificate behind this project.
 4. Set up the dependencies as described in [Install the dependencies for the zip version](#install-the-dependencies-for-the-zip-version).
 
@@ -143,7 +143,19 @@ dotnet publish DeskSteward/DeskSteward.csproj -c Release -o publish/win-x64
 
 Setup (Option A) does this for you. Follow this section only if you use the zip or your own build.
 
-### Recommended: `winget configure`
+### Recommended: `Setup-Dependencies.ps1`
+
+In the folder you extracted the zip to, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\Setup-Dependencies.ps1
+```
+
+It asks for confirmation and for administrator approval, then does for the dependencies what Setup does: it downloads the missing ones (windows_exporter, PawnIO, LibreHardwareMonitor) from their official sites, checks their SHA-256, configures them, and shows the items that need attention. It does not install the .NET runtime, which the exe in the zip does not need. Running it again is safe. `-Yes` skips the confirmation. From a repository checkout, run `pwsh ./Build-Installer.ps1` first and then `tools/Setup-Dependencies.ps1`.
+
+### Alternative: `winget configure`
+
+This method does not install through the same checks: it places LibreHardwareMonitor in your user folder and starts it from there with administrator rights, so a program running under your account could replace it and gain those rights. Prefer the script above.
 
 The repository ships a [WinGet Configuration file](https://learn.microsoft.com/windows/package-manager/configuration/) that installs both dependencies and applies the settings DeskSteward needs in one step (one UAC prompt).
 

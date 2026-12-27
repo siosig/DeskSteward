@@ -61,6 +61,7 @@ public sealed class LhmInstallerTests : IDisposable
     [Theory]
     [InlineData("secret from another file")]
     [InlineData("<secrets />")]
+    [InlineData("<configuration><connectionStrings><add name=\"db\" connectionString=\"secret\" /></connectionStrings></configuration>")]
     public void Install_OldSettingsThatAreNotConfiguration_AreNotPublished(string content)
     {
         var folder = _pc.PathOf("old");

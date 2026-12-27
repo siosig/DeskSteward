@@ -6,6 +6,7 @@
   You accept the WiX v7 OSMF EULA (https://docs.firegiant.com/wix/osmf/) for this run only.
 .OUTPUTS
   artifacts/installer/DeskSteward-<version>-x64-setup.exe (the file to distribute).
+  artifacts/installer/DeskSteward-v<version>-win-x64.zip (for users who do not run the installer).
   The MSI in the same folder and artifacts/dependencies/ are intermediate files.
 #>
 [CmdletBinding()]
@@ -91,3 +92,18 @@ foreach ($dependency in $dependencies.Values) {
     Remove-Item (Join-Path $outDir ($dependency.Url -split '/')[-1]) -Force -ErrorAction SilentlyContinue
 }
 Get-Item $setup
+
+# The zip is for users who do not run the installer: the self-contained exe, plus the script that
+# sets up the dependencies with the same helper and the same pinned versions.
+$zipDir = Join-Path $root 'artifacts/publish-zip'
+if (Test-Path $zipDir) { Remove-Item $zipDir -Recurse -Force }
+dotnet publish $csproj -c $Configuration -o $zipDir "-p:OutputPath=$(Join-Path $root 'artifacts/build-zip')\\"
+if ($LASTEXITCODE -ne 0) { throw 'dotnet publish of the single exe failed' }
+$zipHelperDir = New-Item -ItemType Directory -Path (Join-Path $zipDir 'dependency-setup') -Force
+Copy-Item (Join-Path $root 'tools/Setup-Dependencies.ps1') $zipDir
+Copy-Item (Join-Path $helperDir 'DeskSteward.DependencySetup.exe') $zipHelperDir
+Copy-Item (Join-Path $root 'WindowsSetup/Dependencies.wxi') $zipHelperDir
+$zip = Join-Path $outDir "DeskSteward-v$version-win-x64.zip"
+if (Test-Path $zip) { Remove-Item $zip -Force }
+Compress-Archive -Path (Join-Path $zipDir '*') -DestinationPath $zip
+Get-Item $zip

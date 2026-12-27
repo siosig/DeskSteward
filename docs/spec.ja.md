@@ -311,7 +311,7 @@ IME が OFF か、入力の状態が日本語でなければ、どちらも隠�
 | 配布物 | 内容 |
 | --- | --- |
 | `DeskSteward-<版>-x64-setup.exe` | セットアップ。不足している依存ソフトウェアの導入と設定をしてから、本体を per-user で導入する。依存は同梱せず、公式の配布元から取得して SHA-256 を照合する。コード署名はない |
-| `DeskSteward-v<版>-win-x64.zip` | `DeskSteward.exe` の 1 ファイル。.NET 11 のランタイムを含む自己完結型。依存ソフトウェアは利用者が用意する |
+| `DeskSteward-v<版>-win-x64.zip` | `DeskSteward.exe`（.NET 11 のランタイムを含む自己完結型）、`Setup-Dependencies.ps1`、`dependency-setup` フォルダー。スクリプトは windows_exporter・PawnIO・LibreHardwareMonitor をセットアップと同じ内容で導入・設定する。.NET のランタイムは導入しない |
 - アイコンと既定の背景画像は exe に埋め込む。`.pdb` は公開しない。
 - zip に入れる exe の公開コマンド: `dotnet publish DeskSteward/DeskSteward.csproj -c Release -o publish/win-x64`
 - setup.exe は内蔵する MSI で本体を per-user で導入し、自動起動を登録する。旧版（WindowsMetrics）の MSI は置き換え、旧名の自動起動の登録・ショートカット・インストール先は残らない。

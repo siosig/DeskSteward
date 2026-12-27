@@ -48,14 +48,20 @@ internal sealed class LhmInstaller(LhmLocator locator, ILhmProcesses processes, 
             return;
         }
 
-        // The old folder may be writable by the user. Only content that parses as LibreHardwareMonitor
-        // settings is written, so a link to another file cannot make this elevated process publish it.
+        // The old folder may be writable by the user. Only the key/value settings LibreHardwareMonitor
+        // uses are rewritten, so a link to another file cannot make this elevated process publish it.
         try
         {
-            var settings = XDocument.Load(outdated.ConfigPath);
-            if (settings.Root?.Name.LocalName == "configuration")
+            var entries = XDocument.Load(outdated.ConfigPath)
+                .Element("configuration")?.Elements("appSettings").Elements("add")
+                .Select(entry => (Key: (string?)entry.Attribute("key"), Value: (string?)entry.Attribute("value")))
+                .Where(entry => entry.Key is not null && entry.Value is not null)
+                .ToList();
+            if (entries is { Count: > 0 })
             {
-                settings.Save(Path.Combine(staging, Path.GetFileName(outdated.ConfigPath)));
+                new XDocument(new XElement("configuration", new XElement("appSettings", entries.Select(entry =>
+                    new XElement("add", new XAttribute("key", entry.Key!), new XAttribute("value", entry.Value!))))))
+                    .Save(Path.Combine(staging, Path.GetFileName(outdated.ConfigPath)));
             }
         }
         catch (XmlException exception)

@@ -275,6 +275,16 @@ public partial class PublishConfigurationTests
     }
 
     [Fact]
+    public void DependencyScript_InstallsTheExporterWithTheSameSettingsAsTheBundle()
+    {
+        var script = File.ReadAllText(Path.Combine(FindRepoRoot(), "tools", "Setup-Dependencies.ps1"));
+
+        Assert.All(
+            Chain().SelectMany(e => e.Elements(Wix + "MsiProperty")),
+            property => Assert.Contains($"{Attribute(property, "Name")}={Attribute(property, "Value")}", script));
+    }
+
+    [Fact]
     public void SetupBundleProject_DoesNotAcceptWixEula() =>
         Assert.Empty(XDocument.Load(SetupFile("WindowsSetup.wixproj")).Descendants("AcceptEula"));
 }

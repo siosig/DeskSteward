@@ -171,6 +171,8 @@ The only installer distributed to users is `DeskSteward-<version>-x64-setup.exe`
 
 After building the MSI, `Build-Installer.ps1` publishes the helper, prepares the files of `Dependencies.wxi` in `artifacts/dependencies/` and verifies their SHA-256, and builds the bundle with `--no-incremental`.
 
+After building the bundle, `Build-Installer.ps1` also makes `DeskSteward-v<version>-win-x64.zip`: the self-contained single-file exe, `tools/Setup-Dependencies.ps1`, and the helper with `Dependencies.wxi`. The script reads the versions from that file and runs the helper with `install-lhm` and `configure --ui-level 4 --without-runtime`, so the rules for judging and configuring exist only in the helper. Its downloads go to a new folder under Program Files, which standard users cannot write to.
+
 ### Updating dependency versions
 
 1. Update the file name, URL, and SHA-256 in `WindowsSetup/Dependencies.wxi`. This is the only place for URLs and SHA-256 values. Keep one definition per line (the build script reads them with a regular expression).

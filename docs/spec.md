@@ -311,7 +311,7 @@ There are two deliverables.
 | Deliverable | Content |
 | --- | --- |
 | `DeskSteward-<version>-x64-setup.exe` | Setup. It installs and configures the missing dependencies and then installs the app per user. Dependencies are not bundled; they are downloaded from their official sites and checked against SHA-256. It is not code-signed |
-| `DeskSteward-v<version>-win-x64.zip` | The single file `DeskSteward.exe`, self-contained including the .NET 11 runtime. The user provides the dependencies |
+| `DeskSteward-v<version>-win-x64.zip` | `DeskSteward.exe` (self-contained including the .NET 11 runtime), `Setup-Dependencies.ps1`, and the `dependency-setup` folder. The script sets up windows_exporter, PawnIO, and LibreHardwareMonitor the same way setup does; it does not install the .NET runtime |
 - The icon and the default background image are embedded in the exe. The `.pdb` is not published.
 - Publish command of the exe in the zip: `dotnet publish DeskSteward/DeskSteward.csproj -c Release -o publish/win-x64`
 - setup.exe installs the app per user with the MSI it carries and registers auto-start. It replaces the MSI of the legacy version (WindowsMetrics), leaving no auto-start entry, shortcut, or install directory under the old name.

@@ -171,6 +171,8 @@ ViewModel は CommunityToolkit.Mvvm の `[ObservableProperty]`（partial プロ�
 
 `Build-Installer.ps1` は、MSI のビルドに続けて補助プログラムを publish し、`Dependencies.wxi` のファイルを `artifacts/dependencies/` に用意して SHA-256 を照合し、バンドルを `--no-incremental` でビルドする。
 
+`Build-Installer.ps1` は、バンドルの後に `DeskSteward-v<版>-win-x64.zip` も作る。中身は自己完結の単一 exe、`tools/Setup-Dependencies.ps1`、補助プログラムと `Dependencies.wxi` である。スクリプトは版をそのファイルから読み、補助プログラムを `install-lhm` と `configure --ui-level 4 --without-runtime` で実行する。判定と設定の規則は補助プログラムにだけ置く。ダウンロード先は、一般ユーザーが書き込めない Program Files の下の新しいフォルダーである。
+
 ### 版の上げ方
 
 1. `WindowsSetup/Dependencies.wxi` のファイル名・URL・SHA-256 を更新する。URL と SHA-256 の置き場所はここだけである。1 定義 1 行を守る（ビルドスクリプトが正規表現で読む）。

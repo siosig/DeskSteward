@@ -123,7 +123,7 @@ pwsh ./Build-Installer.ps1 -AcceptWixEula   # -> artifacts/installer/DeskSteward
 ### 方法 B: zip 版をダウンロード
 
 1. [Releases](../../releases) ページから `DeskSteward-vX.Y.Z-win-x64.zip` をダウンロードします。
-2. 任意の場所に展開して `DeskSteward.exe` を実行します。zip の中身は `DeskSteward.exe` 1 つだけで、どこに置いても実行できます。自己完結型なので、.NET ランタイムの追加インストールは不要です。
+2. 任意の場所に展開して `DeskSteward.exe` を実行します。自己完結型なので、.NET ランタイムの追加インストールは不要です。zip には `Setup-Dependencies.ps1` と `dependency-setup` フォルダーも入っています。使うのは依存ソフトを用意するときだけです。
 3. 実行ファイルはコード署名されていないため、初回実行時に Windows SmartScreen が「認識されないアプリ」と警告することがあります。**詳細情報** → **実行** を選びます。署名証明書を持たないオープンソースの未署名バイナリでは想定内の挙動です。
 4. [zip 版の依存ソフトの導入](#zip-版の依存ソフトの導入)に従って、依存ソフトを用意します。
 
@@ -143,7 +143,19 @@ dotnet publish DeskSteward/DeskSteward.csproj -c Release -o publish/win-x64
 
 方法 A のセットアップを使う場合、この節の作業は不要です。zip 版や自分でビルドした版を使う場合にだけ実施してください。
 
-### 推奨: `winget configure`
+### 推奨: `Setup-Dependencies.ps1`
+
+zip を展開したフォルダーで実行します。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\Setup-Dependencies.ps1
+```
+
+実行の確認と管理者権限の確認の後、依存ソフトについてセットアップと同じことを行います。不足分（windows_exporter、PawnIO、LibreHardwareMonitor）を公式サイトからダウンロードして SHA-256 を照合し、設定したうえで、対応が必要な項目を表示します。zip の exe には不要なので、.NET ランタイムは導入しません。何度実行しても安全です。`-Yes` を付けると実行の確認を省きます。リポジトリから使う場合は、先に `pwsh ./Build-Installer.ps1` を実行してから `tools/Setup-Dependencies.ps1` を実行してください。
+
+### 代替: `winget configure`
+
+この方法は、同じ検査を通りません。LibreHardwareMonitor を利用者のフォルダーに置き、そこから管理者権限で起動するため、利用者の権限で動くプログラムが実行ファイルを差し替えて管理者権限を得られます。上のスクリプトを使ってください。
 
 リポジトリには [WinGet 構成ファイル](https://learn.microsoft.com/ja-jp/windows/package-manager/configuration/) が同梱されており、2 つの依存ソフトの導入と DeskSteward が必要とする設定を 1 回（UAC プロンプト 1 回）で適用できます。
 
