@@ -4,18 +4,46 @@ A lightweight desktop helper for Windows 11 (WPF / .NET 11). Besides a system mo
 
 > Japanese version: [README.ja.md](README.ja.md)
 
+## What you can do
+
+The screenshots are from a PC whose Windows display language is Japanese; on other languages the UI is in English. The region name under the weather is masked.
+
+<table>
+<tr>
+<th>Watch your PC at a glance</th>
+<th>Operate your desktop</th>
+</tr>
+<tr>
+<td valign="top" width="320">
+<img src="docs/images/main-window.png" width="300" alt="DeskSteward main window: weather, calendar with analog clock, memory, CPU, GPU, motherboard temperatures, disks, and network">
+</td>
+<td valign="top">
+<p><b>Global hotkeys</b>: move windows between virtual desktops and monitors, control media, switch the power mode, and more.</p>
+<img src="docs/images/settings-hotkeys.png" width="420" alt="Hotkeys tab of the settings window listing key combinations and their actions">
+<p><b>Process priority rules</b>: lower the priority of background apps and keep them on E-cores.</p>
+<img src="docs/images/settings-priority-rules.png" width="420" alt="Priority rules tab of the settings window listing process names, priorities, and E-core restriction">
+</td>
+</tr>
+</table>
+
+- **System monitor**: memory and page file, CPU, GPU, disk I/O, and network with trend graphs, plus the top-5 processes by memory, CPU, and GPU.
+- **Temperatures and fan**: CPU, GPU, motherboard, memory, and drives.
+- **Date, time, and weather**: calendar with an analog clock, and the current weather of your region (off by default).
+- **Desktop helpers**: IME indicator, startup apps with window placement, apps shown on all virtual desktops, hotkeys, and priority rules. See [Integrated features](#integrated-features).
+
 ## Table of Contents
 
-1. [Overview](#overview)
-2. [Requirements](#requirements)
-3. [Install DeskSteward](#install-desksteward)
-4. [Install the dependencies for the zip version](#install-the-dependencies-for-the-zip-version)
-5. [Verify it's working](#verify-its-working)
-6. [Integrated features](#integrated-features)
-7. [Configuration](#configuration)
-8. [Security notes](#security-notes)
-9. [Troubleshooting](#troubleshooting)
-10. [License](#license)
+1. [What you can do](#what-you-can-do)
+2. [Overview](#overview)
+3. [Requirements](#requirements)
+4. [Install DeskSteward](#install-desksteward)
+5. [Install the dependencies for the zip version](#install-the-dependencies-for-the-zip-version)
+6. [Verify it's working](#verify-its-working)
+7. [Integrated features](#integrated-features)
+8. [Configuration](#configuration)
+9. [Security notes](#security-notes)
+10. [Troubleshooting](#troubleshooting)
+11. [License](#license)
 
 ## Overview
 
