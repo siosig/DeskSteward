@@ -32,6 +32,9 @@ internal static partial class NativeMethods
     [LibraryImport("kernel32.dll")]
     public static partial uint GetOEMCP();
 
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    public static unsafe partial uint GetFinalPathNameByHandleW(SafeHandle file, char* path, uint length, uint flags);
+
     [LibraryImport("wtsapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool WTSQuerySessionInformationW(

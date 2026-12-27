@@ -48,11 +48,18 @@ internal sealed class LhmInstaller(LhmLocator locator, ILhmProcesses processes, 
             return;
         }
 
-        // The old folder may be writable by the user. Only the key/value settings LibreHardwareMonitor
-        // uses are rewritten, so a link to another file cannot make this elevated process publish it.
+        // The old folder may be writable by the user. A link or junction is not followed, and only the
+        // key/value settings are rewritten, so this elevated process cannot be made to publish another file.
         try
         {
-            var entries = XDocument.Load(outdated.ConfigPath)
+            using var source = LinkFreeFile.OpenRead(outdated.ConfigPath);
+            if (source is null)
+            {
+                log.Warn("The settings of the old LibreHardwareMonitor were not carried over: its path is a link.");
+                return;
+            }
+
+            var entries = XDocument.Load(source)
                 .Element("configuration")?.Elements("appSettings").Elements("add")
                 .Select(entry => (Key: (string?)entry.Attribute("key"), Value: (string?)entry.Attribute("value")))
                 .Where(entry => entry.Key is not null && entry.Value is not null)

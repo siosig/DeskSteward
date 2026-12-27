@@ -74,6 +74,36 @@ public sealed class LhmInstallerTests : IDisposable
     }
 
     [Fact]
+    public void Install_OldFolderIsAJunction_DoesNotFollowIt()
+    {
+        var elsewhere = _pc.PathOf("elsewhere");
+        _pc.AddExecutable(elsewhere, "0.9.4");
+        File.WriteAllText(Path.Combine(elsewhere, Config), OldSettings);
+        var folder = _pc.PathOf("old");
+        CreateJunction(folder, elsewhere);
+        var executable = Path.Combine(folder, "LibreHardwareMonitor.exe");
+        _pc.Software.Files[executable] = new Version(0, 9, 4);
+        _pc.Processes.Paths.Add(executable);
+
+        Install(NewZip());
+
+        Assert.False(File.Exists(Path.Combine(_pc.InstallFolder, Config)));
+        Directory.Delete(folder);
+    }
+
+    // A junction needs no privilege, unlike a symbolic link.
+    private static void CreateJunction(string link, string target)
+    {
+        using var process = System.Diagnostics.Process.Start(
+            new System.Diagnostics.ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", link, target])
+            {
+                CreateNoWindow = true,
+            })!;
+        process.WaitForExit();
+        Assert.Equal(0, process.ExitCode);
+    }
+
+    [Fact]
     public void Install_OutdatedElsewhere_CopiesItsSettingsWithoutStopping()
     {
         var folder = _pc.PathOf("elsewhere");
