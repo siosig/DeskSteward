@@ -5,7 +5,7 @@ using DeskSteward.Views.Shell;
 
 namespace DeskSteward.Tests;
 
-public class PublishConfigurationTests
+public partial class PublishConfigurationTests
 {
     private static readonly XDocument ProjectXml = XDocument.Load(FindCsprojPath());
 
@@ -177,4 +177,104 @@ public class PublishConfigurationTests
         var script = File.ReadAllText(Path.Combine(FindRepoRoot(), "Build-Installer.ps1"));
         Assert.Contains("--no-incremental", script);
     }
+
+    private static readonly XNamespace Wix = "http://wixtoolset.org/schemas/v4/wxs";
+
+    private static string SetupFile(string name) => Path.Combine(FindRepoRoot(), "WindowsSetup", name);
+
+    private static List<XElement> Chain() =>
+        [.. XDocument.Load(SetupFile("Bundle.wxs")).Descendants(Wix + "Chain").Elements()];
+
+    private static string Attribute(XElement element, string name) => element.Attribute(name)?.Value ?? "";
+
+    [System.Text.RegularExpressions.GeneratedRegex("<\\?define (\\w+) = \"([^\"]+)\" \\?>")]
+    private static partial System.Text.RegularExpressions.Regex DefineElement();
+
+    [Fact]
+    public void SetupBundle_Chain_InstallsDependenciesBeforeTheyAreNeeded()
+    {
+        Assert.Equal(
+            ["DesktopRuntime", "WindowsExporter", "PawnIo", "LibreHardwareMonitorFiles",
+                "ConfigureDependencies", "DeskStewardMsi"],
+            Chain().Select(e => Attribute(e, "Id")));
+    }
+
+    [Fact]
+    public void SetupBundle_Packages_KeepDependenciesAndLetTheHelperReportFailures()
+    {
+        var chain = Chain().ToDictionary(e => Attribute(e, "Id"));
+        string[] dependencies = ["DesktopRuntime", "WindowsExporter", "PawnIo", "LibreHardwareMonitorFiles"];
+
+        Assert.All(dependencies, id =>
+        {
+            Assert.Equal("yes", Attribute(chain[id], "Permanent"));
+            Assert.Equal("no", Attribute(chain[id], "Vital"));
+        });
+        var configure = chain["ConfigureDependencies"];
+        Assert.Equal("yes", Attribute(configure, "Permanent"));
+        Assert.Equal("yes", Attribute(configure, "Vital"));
+        Assert.Null(configure.Attribute("DetectCondition"));
+        Assert.Equal("yes", Attribute(chain["DeskStewardMsi"], "Vital"));
+        Assert.Null(chain["DeskStewardMsi"].Attribute("Permanent"));
+    }
+
+    [Fact]
+    public void SetupBundle_Downloads_AreNotEmbeddedAndArePinned()
+    {
+        var downloaded = Chain().SelectMany(e => e.DescendantsAndSelf())
+            .Where(e => e.Attribute("DownloadUrl") is not null)
+            .ToList();
+        var defines = DefineElement()
+            .Matches(File.ReadAllText(SetupFile("Dependencies.wxi")))
+            .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
+
+        Assert.Equal(4, downloaded.Count);
+        Assert.All(downloaded, e => Assert.Equal("no", Attribute(e, "Compressed")));
+        foreach (var name in (string[])["DesktopRuntime", "WindowsExporter", "PawnIo", "LibreHardwareMonitor"])
+        {
+            Assert.StartsWith("https://", defines[$"{name}Url"]);
+            Assert.Matches("^[0-9A-F]{64}$", defines[$"{name}Sha256"]);
+            Assert.EndsWith($"/{defines[$"{name}File"]}", defines[$"{name}Url"]);
+        }
+    }
+
+    [Fact]
+    public void SetupBundle_ExporterCollectors_MatchWhatTheHelperRequires()
+    {
+        var collectors = Chain().SelectMany(e => e.Elements(Wix + "MsiProperty"))
+            .Single(e => Attribute(e, "Name") == "ENABLED_COLLECTORS");
+
+        Assert.Equal(
+            DeskSteward.DependencySetup.Requirements.RequiredCollectors,
+            Attribute(collectors, "Value").Split(','));
+    }
+
+    [Fact]
+    public void SetupBundle_ChangeList_NamesEveryDependencyAndTheDriver()
+    {
+        var changes = File.ReadAllText(SetupFile("Changes.rtf"));
+
+        Assert.All(
+            (string[])[".NET 11 Desktop Runtime", "windows_exporter", "LibreHardwareMonitor", "PawnIO",
+                "kernel driver", "proprietary"],
+            expected => Assert.Contains(expected, changes));
+    }
+
+    [Fact]
+    public void SetupBundle_FailurePage_NamesEveryDependency()
+    {
+        XNamespace wxl = "http://wixtoolset.org/schemas/v4/wxl";
+        var text = Attribute(
+            XDocument.Load(SetupFile("Setup.wxl")).Descendants(wxl + "String")
+                .Single(e => Attribute(e, "Id") == "FailureHyperlinkLogText"),
+            "Value");
+
+        Assert.All(
+            (string[])[".NET 11 Desktop Runtime", "windows_exporter", "LibreHardwareMonitor", "PawnIO"],
+            expected => Assert.Contains(expected, text));
+    }
+
+    [Fact]
+    public void SetupBundleProject_DoesNotAcceptWixEula() =>
+        Assert.Empty(XDocument.Load(SetupFile("WindowsSetup.wixproj")).Descendants("AcceptEula"));
 }

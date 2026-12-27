@@ -5,6 +5,7 @@
     The app is published by Build-Installer.ps1 (PublishSelfContained=false) into
     artifacts/publish-fdd; this project only packages that directory.
     The MSI refuses to install when the .NET 11 Desktop Runtime (x64) is missing.
+    Users do not run it directly: the setup bundle (WindowsSetup) carries it and installs the runtime first.
   -->
   <PropertyGroup>
     <OutputName>DeskSteward-$(ProductVersion)-x64</OutputName>

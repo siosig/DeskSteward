@@ -1,0 +1,19 @@
+{\rtf1\ansi\deff0{\fonttbl{\f0\fswiss Segoe UI;}}\f0\fs18
+Setup asks for administrator approval once. It downloads the missing items from their official sites and leaves items that already meet the requirements unchanged.\par
+\par
+{\b Installed when missing}\par
+- .NET 11 Desktop Runtime 11.0.1 (Microsoft, MIT license)\par
+- windows_exporter 0.32.2 (Prometheus Community, MIT license)\par
+- LibreHardwareMonitor 0.9.6 (LibreHardwareMonitor, MPL-2.0 license)\par
+- PawnIO 2.2.0 (namazso): a kernel driver that LibreHardwareMonitor uses to read sensors; proprietary, free of charge\par
+\par
+{\b Changed}\par
+- windows_exporter becomes a service that starts automatically, with the collectors DeskSteward needs, and accepts connections from this PC only. Other devices can no longer connect to it.\par
+- LibreHardwareMonitor serves its web server on port 8085 without authentication and starts with administrator rights when you sign in. Both are restarted while their settings change.\par
+- A firewall rule blocks incoming connections to port 8085.\par
+\par
+{\b DeskSteward}\par
+- DeskSteward is installed for the current user only and registered as a startup app.\par
+\par
+Uninstalling DeskSteward keeps these items and settings.\par
+}

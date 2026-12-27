@@ -1,0 +1,116 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal"
+     xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <?include Dependencies.wxi ?>
+
+  <Bundle Name="DeskSteward"
+          Manufacturer="DeskSteward"
+          Version="$(ProductVersion)"
+          UpgradeCode="B0E6E2A4-5C0B-4C0E-8C39-6E0B0D5A7F11"
+          IconSourceFile="..\DeskSteward\Assets\app.ico">
+
+    <bal:Condition Condition="VersionNT64 AND NativeMachine = 34404"
+                   Message="DeskSteward Setup requires 64-bit (x64) Windows." />
+
+    <!-- The license page lists what Setup installs and changes. -->
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication Theme="rtfLicense"
+                                              LicenseFile="Changes.rtf"
+                                              LocalizationFile="Setup.wxl"
+                                              SuppressOptionsUI="yes"
+                                              ShowVersion="yes" />
+    </BootstrapperApplication>
+
+    <netfx:DotNetCoreSearch RuntimeType="desktop" Platform="x64" MajorVersion="11"
+                            Variable="DesktopRuntimeVersion" />
+    <util:RegistrySearch Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\windows_exporter"
+                         Result="exists" Bitness="always64" Variable="WindowsExporterServiceExists" />
+    <util:RegistrySearch Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO"
+                         Value="DisplayVersion" Result="value" Bitness="always64" Variable="PawnIoVersion" />
+    <util:FileSearch Path="[ProgramFiles64Folder]LibreHardwareMonitor\LibreHardwareMonitor.exe"
+                     Result="version" Variable="LibreHardwareMonitorVersion" />
+
+    <!--
+      Dependencies are Permanent (kept on uninstall) and not Vital: when one fails, the
+      ConfigureDependencies step still runs and names every item that is missing.
+    -->
+    <Chain>
+      <ExePackage Id="DesktopRuntime"
+                  DisplayName=".NET 11 Desktop Runtime"
+                  SourceFile="$(DependencyDir)$(DesktopRuntimeFile)"
+                  DownloadUrl="$(DesktopRuntimeUrl)"
+                  Compressed="no"
+                  Protocol="burn"
+                  PerMachine="yes"
+                  Permanent="yes"
+                  Vital="no"
+                  Cache="remove"
+                  DetectCondition="DesktopRuntimeVersion &gt;= v11.0.0"
+                  InstallArguments="/install /quiet /norestart" />
+
+      <MsiPackage Id="WindowsExporter"
+                  DisplayName="windows_exporter"
+                  SourceFile="$(DependencyDir)$(WindowsExporterFile)"
+                  DownloadUrl="$(WindowsExporterUrl)"
+                  Compressed="no"
+                  Permanent="yes"
+                  Vital="no"
+                  InstallCondition="NOT WindowsExporterServiceExists">
+        <MsiProperty Name="ENABLED_COLLECTORS" Value="cpu,memory,system,logical_disk,net,process,gpu" />
+        <MsiProperty Name="LISTEN_ADDR" Value="127.0.0.1" />
+        <MsiProperty Name="LISTEN_PORT" Value="9182" />
+      </MsiPackage>
+
+      <ExePackage Id="PawnIo"
+                  DisplayName="PawnIO"
+                  SourceFile="$(DependencyDir)$(PawnIoFile)"
+                  DownloadUrl="$(PawnIoUrl)"
+                  Compressed="no"
+                  PerMachine="yes"
+                  Permanent="yes"
+                  Vital="no"
+                  Cache="remove"
+                  DetectCondition="PawnIoVersion &gt;= v2.0.0.0"
+                  InstallArguments="-install -silent">
+        <ExitCode Value="3010" Behavior="scheduleReboot" />
+      </ExePackage>
+
+      <!-- The helper extracts the zip next to itself; it decides whether a copy is already usable. -->
+      <ExePackage Id="LibreHardwareMonitorFiles"
+                  DisplayName="LibreHardwareMonitor"
+                  SourceFile="$(HelperPath)"
+                  Compressed="yes"
+                  CacheId="DeskSteward.LibreHardwareMonitorFiles.v$(ProductVersion)"
+                  PerMachine="yes"
+                  Permanent="yes"
+                  Vital="no"
+                  Cache="remove"
+                  DetectCondition="LibreHardwareMonitorVersion &gt;= v0.9.5.0"
+                  InstallArguments="install-lhm">
+        <Payload SourceFile="$(DependencyDir)$(LibreHardwareMonitorFile)"
+                 Name="LibreHardwareMonitor.zip"
+                 DownloadUrl="$(LibreHardwareMonitorUrl)"
+                 Compressed="no" />
+      </ExePackage>
+
+      <!-- No DetectCondition: it must run on every install and repair. -->
+      <ExePackage Id="ConfigureDependencies"
+                  DisplayName="Dependency settings"
+                  SourceFile="$(HelperPath)"
+                  Compressed="yes"
+                  CacheId="DeskSteward.ConfigureDependencies.v$(ProductVersion)"
+                  PerMachine="yes"
+                  Permanent="yes"
+                  Vital="yes"
+                  Cache="remove"
+                  InstallArguments="configure --ui-level [WixBundleUILevel]" />
+
+      <MsiPackage Id="DeskStewardMsi"
+                  SourceFile="$(MsiPath)"
+                  Compressed="yes"
+                  Vital="yes" />
+    </Chain>
+  </Bundle>
+</Wix>

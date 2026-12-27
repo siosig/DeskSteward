@@ -1,0 +1,25 @@
+<Project Sdk="WixToolset.Sdk/7.0.1">
+
+  <!--
+    Setup bundle that users run. It downloads the missing dependencies, lets
+    DeskSteward.DependencySetup configure them, and installs the per-user MSI it carries.
+    Build-Installer.ps1 passes ProductVersion, MsiPath, HelperPath and DependencyDir.
+  -->
+  <PropertyGroup>
+    <OutputType>Bundle</OutputType>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">3.0.0</ProductVersion>
+    <OutputName>DeskSteward-$(ProductVersion)-x64-setup</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <DefineConstants>$(DefineConstants);ProductVersion=$(ProductVersion);MsiPath=$(MsiPath);HelperPath=$(HelperPath);DependencyDir=$(DependencyDir)</DefineConstants>
+    <!-- 1161: ConfigureDependencies has no detect condition by design. -->
+    <!-- 8500, 8501: the same helper is used by two packages by design. -->
+    <SuppressSpecificWarnings>1161;8500;8501</SuppressSpecificWarnings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.BootstrapperApplications.wixext" Version="7.0.1" />
+    <PackageReference Include="WixToolset.Netfx.wixext" Version="7.0.1" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="7.0.1" />
+  </ItemGroup>
+
+</Project>

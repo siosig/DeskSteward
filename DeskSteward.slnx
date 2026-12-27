@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="DeskSteward.DependencySetup/DeskSteward.DependencySetup.csproj" />
   <Project Path="DeskSteward.Tests/DeskSteward.Tests.csproj" />
   <Project Path="DeskSteward/DeskSteward.csproj" />
 </Solution>

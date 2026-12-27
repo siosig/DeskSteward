@@ -1,0 +1,19 @@
+<Include xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!--
+    The only place that pins the dependencies. Build-Installer.ps1 downloads and verifies these
+    files; the bundle downloads them again at install time and Burn checks them against the build.
+    One define per line: the build script reads them with a regular expression.
+  -->
+  <?define DesktopRuntimeFile = "windowsdesktop-runtime-11.0.1-win-x64.exe" ?>
+  <?define DesktopRuntimeUrl = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/11.0.1/windowsdesktop-runtime-11.0.1-win-x64.exe" ?>
+  <?define DesktopRuntimeSha256 = "65E4FC8730D6746EAAB5A30BF7D10696C54C1CD89578A4394D0BEAC791A0D367" ?>
+  <?define WindowsExporterFile = "windows_exporter-0.32.2-amd64.msi" ?>
+  <?define WindowsExporterUrl = "https://github.com/prometheus-community/windows_exporter/releases/download/v0.32.2/windows_exporter-0.32.2-amd64.msi" ?>
+  <?define WindowsExporterSha256 = "03978BE4BA62FCC3577E8C30E7DEDC6F97FDAE0DC2D65CD09ABA5B1DB8B26719" ?>
+  <?define PawnIoFile = "PawnIO_setup.exe" ?>
+  <?define PawnIoUrl = "https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe" ?>
+  <?define PawnIoSha256 = "1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032" ?>
+  <?define LibreHardwareMonitorFile = "LibreHardwareMonitor.zip" ?>
+  <?define LibreHardwareMonitorUrl = "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/download/v0.9.6/LibreHardwareMonitor.zip" ?>
+  <?define LibreHardwareMonitorSha256 = "086D9F1B5A99E643EDC2CFAAAC16051685B551E4C5AC0B32A57C58C0E529C001" ?>
+</Include>

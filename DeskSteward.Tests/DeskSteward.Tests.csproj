@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\DeskSteward.DependencySetup\DeskSteward.DependencySetup.csproj" />
     <ProjectReference Include="..\DeskSteward\DeskSteward.csproj" />
   </ItemGroup>
 

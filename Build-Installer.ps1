@@ -1,11 +1,12 @@
 #requires -Version 7
 <#
 .SYNOPSIS
-  Publishes DeskSteward framework-dependent and packages it into a per-user MSI.
+  Builds the setup bundle: the per-user MSI of DeskSteward plus the steps that install and configure its dependencies.
 .PARAMETER AcceptWixEula
   You accept the WiX v7 OSMF EULA (https://docs.firegiant.com/wix/osmf/) for this run only.
 .OUTPUTS
-  artifacts/installer/DeskSteward-<version>-x64.msi
+  artifacts/installer/DeskSteward-<version>-x64-setup.exe (the file to distribute).
+  The MSI in the same folder and artifacts/dependencies/ are intermediate files.
 #>
 [CmdletBinding()]
 param(
@@ -46,4 +47,47 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 if (-not (Test-Path $msi)) { throw "MSI was not written to $msi" }
-Get-ChildItem $outDir -Filter *.msi
+
+# The helper is self-contained: it has to run even when the .NET runtime could not be installed.
+$helperDir = Join-Path $root 'artifacts/publish-dependency-setup'
+if (Test-Path $helperDir) { Remove-Item $helperDir -Recurse -Force }
+dotnet publish (Join-Path $root 'DeskSteward.DependencySetup/DeskSteward.DependencySetup.csproj') `
+    -c $Configuration -o $helperDir -p:Version=$version
+if ($LASTEXITCODE -ne 0) { throw 'dotnet publish of the dependency setup helper failed' }
+
+# The bundle embeds hashes of the files it is built from, so only the pinned files may reach WiX.
+$dependencyDir = Join-Path $root 'artifacts/dependencies'
+New-Item -ItemType Directory -Path $dependencyDir -Force | Out-Null
+$dependencies = @{}
+$definitions = Get-Content (Join-Path $root 'WindowsSetup/Dependencies.wxi') -Raw
+foreach ($define in [regex]::Matches($definitions, '<\?define (\w+)(Url|Sha256) = "([^"]+)" \?>')) {
+    $name = $define.Groups[1].Value
+    if (-not $dependencies.ContainsKey($name)) { $dependencies[$name] = @{} }
+    $dependencies[$name][$define.Groups[2].Value] = $define.Groups[3].Value
+}
+foreach ($dependency in $dependencies.Values) {
+    $file = Join-Path $dependencyDir ($dependency.Url -split '/')[-1]
+    if (-not (Test-Path $file) -or (Get-FileHash $file -Algorithm SHA256).Hash -ne $dependency.Sha256) {
+        Invoke-WebRequest -Uri $dependency.Url -OutFile $file
+        if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $dependency.Sha256) {
+            Remove-Item $file -Force
+            throw "SHA-256 mismatch: $($dependency.Url)"
+        }
+    }
+}
+
+$setup = Join-Path $outDir "DeskSteward-$version-x64-setup.exe"
+if (Test-Path $setup) { Remove-Item $setup -Force }
+dotnet build (Join-Path $root 'WindowsSetup/WindowsSetup.wixproj') -c $Configuration --no-incremental `
+    -p:ProductVersion=$version "-p:MsiPath=$msi" `
+    "-p:HelperPath=$(Join-Path $helperDir 'DeskSteward.DependencySetup.exe')" `
+    "-p:DependencyDir=$dependencyDir\" -o $outDir @eulaArgs
+if ($LASTEXITCODE -ne 0) { throw 'setup bundle build failed' }
+
+if (-not (Test-Path $setup)) { throw "Setup was not written to $setup" }
+
+# WiX copies the downloadable files next to the bundle, where Burn would use them instead of downloading.
+foreach ($dependency in $dependencies.Values) {
+    Remove-Item (Join-Path $outDir ($dependency.Url -split '/')[-1]) -Force -ErrorAction SilentlyContinue
+}
+Get-Item $setup

@@ -1,5 +1,5 @@
 ---
-description: "User-facing specification of DeskSteward (display sections, weather, title bar, tray, settings window, IME indicator and background image, power mode, process priority, all desktops, startup apps, hotkeys, /powertoggle, metric sources, deliverables, storage, legacy data import, display language, logs). Read it when checking behavior, defaults, or the valid ranges of settings."
+description: "User-facing specification of DeskSteward (display sections, weather, title bar, tray, settings window, IME indicator and background image, power mode, process priority, all desktops, startup apps, hotkeys, /powertoggle, metric sources, deliverables, storage, legacy data import, display language, logs, setup and dependencies, uninstall). Read it when checking behavior, defaults, or the valid ranges of settings."
 updated: 2026-12-27
 ---
 
@@ -11,9 +11,9 @@ DeskSteward is a WPF desktop widget that continuously shows Windows system metri
 
 - Target OS: Windows 11 x64
 - Target CPU: x86-64-v2 or later (any PC that meets the Windows 11 requirements qualifies)
-- Runtime: .NET 11 (self-contained; no separate installation)
-- Privileges: installs and runs without administrator rights. Operations on targets that require administrator rights are shown as failures, and elevation is never requested
-- Display language: on-screen text (main window, all tray items, settings window, dialogs, notifications, and display names of internal commands) is Japanese when the Windows display language is Japanese, and English otherwise. The language is determined at startup, and a change takes effect at the next start. Proper nouns, units, technical names, and text entered by the user are not translated. Logs are always in English. Installer messages are in English
+- Runtime: .NET 11. The exe distributed in the zip is self-contained and needs no separate installation. The app installed by setup.exe is framework-dependent, and setup.exe installs the .NET 11 Desktop Runtime if it is missing
+- Privileges: the app runs without administrator rights. Administrator approval is requested only once, when setup.exe runs (the zip version needs none). While the app runs, operations on targets that require administrator rights are shown as failures, and elevation is never requested
+- Display language: on-screen text (main window, all tray items, settings window, dialogs, notifications, and display names of internal commands) is Japanese when the Windows display language is Japanese, and English otherwise. The language is determined at startup, and a change takes effect at the next start. Proper nouns, units, technical names, and text entered by the user are not translated. Logs are always in English. The screens and messages of setup and the installer are in English
 
 The integrated features that run automatically (IME indicator, background image, process priority monitoring, applying show-on-all-desktops rules, startup apps, hotkeys) are all disabled initially. Each one is enabled in the settings window. A disabled feature performs no keyboard monitoring or periodic monitoring. Power mode switching (tray and `/powertoggle`) is always available.
 
@@ -306,11 +306,41 @@ Data attribution: weather data by [Open-Meteo.com](https://open-meteo.com/) ([CC
 
 ## Deliverables
 
-- The deliverable is a single file, `DeskSteward.exe`. It is self-contained, including the .NET 11 runtime, with the icon and the default background image embedded in the exe. The `.pdb` is not published.
-- The distribution zip is named `DeskSteward-v<version>-win-x64.zip`.
-- Publish command: `dotnet publish DeskSteward/DeskSteward.csproj -c Release -o publish/win-x64`
-- The MSI installer installs per user and registers auto-start. It replaces the MSI of the legacy version (WindowsMetrics), leaving no auto-start entry, shortcut, or install directory under the old name. Installer messages are in English.
+There are two deliverables.
+
+| Deliverable | Content |
+| --- | --- |
+| `DeskSteward-<version>-x64-setup.exe` | Setup. It installs and configures the missing dependencies and then installs the app per user. Dependencies are not bundled; they are downloaded from their official sites and checked against SHA-256. It is not code-signed |
+| `DeskSteward-v<version>-win-x64.zip` | The single file `DeskSteward.exe`, self-contained including the .NET 11 runtime. The user provides the dependencies |
+- The icon and the default background image are embedded in the exe. The `.pdb` is not published.
+- Publish command of the exe in the zip: `dotnet publish DeskSteward/DeskSteward.csproj -c Release -o publish/win-x64`
+- setup.exe installs the app per user with the MSI it carries and registers auto-start. It replaces the MSI of the legacy version (WindowsMetrics), leaving no auto-start entry, shortcut, or install directory under the old name.
+- Command that builds setup.exe: `pwsh ./Build-Installer.ps1`
 - The first version of DeskSteward is 3.0.0.
+
+### Dependencies
+
+setup.exe runs on x64 Windows, and its first screen lists what it installs and changes. Items that meet the requirement are not installed again.
+
+| Item | Requirement | Action when not met |
+| --- | --- | --- |
+| .NET 11 Desktop Runtime | 11.0.0 or later | Installed |
+| windows_exporter | The service exists and the version is 0.31.0 or later | Installed if there is no service. An older version is not updated and is reported as a failure |
+| PawnIO (the kernel driver that LibreHardwareMonitor uses to read sensors) | 2.0.0 or later | Installed |
+| LibreHardwareMonitor | Version 0.9.5 or later, and either under `%ProgramFiles%` or `%ProgramFiles(x86)%`, or already started by an administrator task of the target user | Installed in `%ProgramFiles%\LibreHardwareMonitor` |
+
+Setup then configures them as follows.
+
+- windows_exporter: enables the required collectors (`cpu`, `memory`, `system`, `logical_disk`, `net`, `process`, `gpu`), restricts listening to this PC (`127.0.0.1:9182`), and makes the service start automatically. Other devices can no longer connect. If the service does not respond after its command line is changed, the change is undone.
+- LibreHardwareMonitor: enables the web server on port 8085 without authentication and starts it with a task at logon. A firewall rule that blocks incoming connections to port 8085 is created before it is started.
+- The logon task runs with the highest privileges of the current user if elevation keeps that user, and as SYSTEM if it does not (a standard user). It has no execution time limit, and it starts and keeps running on battery power.
+- If Windows Defender Firewall is off for any profile, including when Group Policy turns it off, other devices can reach port 8085. In this case setup shows a warning and completes.
+
+A failed item does not stop the remaining items, and one dialog at the end (shown in front of other windows) names each item and what to do (runs without a UI only write the log and the exit code). If any item fails, the app is not installed. Finished items are kept, so resolve the problem and run setup.exe again. The record is written to `%SystemRoot%\Logs\DeskSteward\dependency-setup-<date and time>-<command>.log`.
+
+### Uninstall
+
+Uninstalling DeskSteward from Windows Settings removes the app. The dependencies (.NET 11 Desktop Runtime, windows_exporter, LibreHardwareMonitor, PawnIO) and their settings, such as the service, the task, and the firewall rule, remain.
 
 ## Storage
 

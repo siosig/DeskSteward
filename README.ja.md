@@ -8,8 +8,8 @@ Windows 11 向けの軽量なデスクトップ補助ツール（WPF / .NET 11�
 
 1. [概要](#概要)
 2. [動作要件](#動作要件)
-3. [依存ソフトの導入](#依存ソフトの導入)
-4. [DeskSteward の導入](#desksteward-の導入)
+3. [DeskSteward の導入](#desksteward-の導入)
+4. [zip 版の依存ソフトの導入](#zip-版の依存ソフトの導入)
 5. [動作確認](#動作確認)
 6. [統合機能](#統合機能)
 7. [設定](#設定)
@@ -43,93 +43,91 @@ DeskSteward 自身は待ち受けポートを一切開かない。発信先は 2
 | 項目 | 要件 |
 | --- | --- |
 | OS | Windows 10（21H2 以降）または Windows 11、あるいは Windows Server 2016 以降（windows_exporter 側に Server 2012 R2 以前との既知の互換性問題あり） |
-| .NET | Releases の zip は自己完結型（.NET 11 ランタイム同梱）で追加インストール不要。ソースからビルドする場合は [.NET 11 SDK](https://dotnet.microsoft.com/download)（11.0.101 以降の 11.0.x。`global.json` で指定）が必要。x86-64-v2 以上の CPU が必要（Windows 11 の要件を満たす PC なら該当） |
+| .NET | セットアップは、.NET 11 Desktop Runtime x64 が無ければ導入する。Releases の zip は自己完結型（.NET 11 ランタイム同梱）で追加インストール不要。ソースからビルドする場合は [.NET 11 SDK](https://dotnet.microsoft.com/download)（11.0.101 以降の 11.0.x。`global.json` で指定）が必要。x86-64-v2 以上の CPU が必要（Windows 11 の要件を満たす PC なら該当） |
 | 権限 | DeskSteward 本体は標準ユーザーで動作する。**LibreHardwareMonitor は管理者権限が必須。** windows_exporter は SYSTEM 権限の Windows サービスとして動作する |
-
-## 依存ソフトの導入
-
-### 推奨: `winget configure`
-
-リポジトリには [WinGet 構成ファイル](https://learn.microsoft.com/ja-jp/windows/package-manager/configuration/) が同梱されており、2 つの依存ソフトの導入と DeskSteward が必要とする設定を 1 回（UAC プロンプト 1 回）で適用できる。
-
-```powershell
-winget configure validate -f .config/configuration.winget
-winget configure test     -f .config/configuration.winget
-winget configure          -f .config/configuration.winget --accept-configuration-agreements
-```
-
-これにより、windows_exporter が Windows サービスとして導入され（コレクタ: `cpu,memory,system,logical_disk,net,process,gpu`、`127.0.0.1:9182` のみで待ち受け、ファイアウォール例外なし）、LibreHardwareMonitor が winget で導入され、リモート Web サーバーがポート 8085 で有効化され、管理者権限でログオン時に起動するタスクが登録され、ポート 8085 へのインバウンド接続がブロックされる（LibreHardwareMonitor はループバック限定にできないため、ファイアウォールで代替する）。初回実行時は必要な DSC モジュール（`Microsoft.WinGet.DSC`、`PSDscResources`）が PowerShell Gallery から自動取得される。
-
-`winget configure` の再実行は安全（すでに望む状態の項目には手を加えない）。
-
-**windows_exporter の更新について**: `winget upgrade` はサービス稼働中の実行ファイルを差し替えられない。`Stop-Service windows_exporter` でサービスを停止してから更新し、`Start-Service windows_exporter` で再開すること。
-
-### 手動での導入
-
-`winget configure` が使えない環境では、同じ結果に手動で到達できる。
-
-1. **windows_exporter**: `winget install --id Prometheus.WindowsExporter --exact --scope machine`（または [Releases](https://github.com/prometheus-community/windows_exporter/releases) から MSI を入手）。`%ProgramData%\windows_exporter\config.yaml` を作成する。
-
-   ```yaml
-   collectors:
-     enabled: cpu,memory,system,logical_disk,net,process,gpu
-   web:
-     listen-address: 127.0.0.1:9182
-   log:
-     level: warn
-   ```
-
-   続けてサービスとして登録・起動する（管理者権限の PowerShell）。
-
-   ```powershell
-   $exe = "$env:ProgramFiles\WinGet\Links\windows_exporter.exe"
-   New-Service -Name windows_exporter -BinaryPathName "`"$exe`" --config.file=`"$env:ProgramData\windows_exporter\config.yaml`"" -DisplayName "windows_exporter" -StartupType Automatic
-   Start-Service windows_exporter
-   ```
-
-2. **LibreHardwareMonitor**: `winget install --id LibreHardwareMonitor.LibreHardwareMonitor --exact`。**管理者権限で**起動し、`Options` → `Remote Web Server` の `Port` を `8085` にして `Run` にチェックを入れる。
-
-3. **ログオン時に管理者権限で自動起動**（管理者権限の PowerShell）。
-
-   ```powershell
-   $Action    = New-ScheduledTaskAction -Execute "C:\path\to\LibreHardwareMonitor.exe"
-   $Trigger   = New-ScheduledTaskTrigger -AtLogOn
-   $Principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Highest
-   Register-ScheduledTask -TaskName "LibreHardwareMonitor" -Action $Action -Trigger $Trigger -Principal $Principal
-   ```
-
-4. **LibreHardwareMonitor の Web サーバーをネットワークから遮断**（管理者権限の PowerShell。バインドアドレスをループバック限定にできないため）。
-
-   ```powershell
-   New-NetFirewallRule -DisplayName "Block LibreHardwareMonitor Web Server" -Direction Inbound -Action Block -Protocol TCP -LocalPort 8085
-   ```
 
 ## DeskSteward の導入
 
-### 方法 A: リリース版をダウンロード（推奨）
+### 方法 A: セットアップを実行（推奨）
 
-1. [Releases](../../releases) ページから `DeskSteward-vX.Y.Z-win-x64.zip` をダウンロードする。
-2. 任意の場所に展開し `DeskSteward.exe` を実行する。zip の中身は `DeskSteward.exe` 1 つだけで、任意の場所に置いて実行できる。自己完結型のため .NET ランタイムの追加インストールは不要。
-3. 実行ファイルはコード署名されていないため、初回実行時に Windows SmartScreen が「認識されないアプリ」と警告することがある。**詳細情報** → **実行** を選ぶ。署名証明書を持たないオープンソースの未署名バイナリでは想定内の挙動。
+`DeskSteward-<version>-x64-setup.exe` は、DeskSteward と依存ソフトをまとめて導入します。必要なものは、Windows 11（x64）、インターネット接続、管理者の承認です。
 
-### 方法 A2: framework-dependent の MSI インストーラを作る
+1. DeskSteward が起動中なら、トレイから終了します。
+2. [Releases](../../releases) ページから `DeskSteward-<version>-x64-setup.exe` をダウンロードして実行します。setup.exe が添付されていないリリースは、方法 B で導入してください。
+3. セットアップはコード署名されていないため、Windows SmartScreen が「認識されないアプリ」と警告することがあります。**詳細情報** → **実行** を選びます。
+4. 導入・変更する内容を読んでチェックを入れ、インストールを開始して、管理者の確認を承認します。
 
-`WindowsInstaller/` は [WiX v7](https://wixtoolset.org/) のプロジェクトで、**framework-dependent** ビルドをまとめる（[.NET 11 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/11.0) の導入が必要で、無いと MSI は導入を拒否する）。導入先はユーザーごとの `%LOCALAPPDATA%\Programs\DeskSteward`（管理者権限は不要）。スタートメニューのショートカットを作り、DeskSteward をスタートアップアプリに登録する（不要なら「設定」→「アプリ」→「スタートアップ」でオフにする）。古い版または同じ版が導入済みの状態で MSI を実行すると、削除してから入れ直す。実行前にトレイから DeskSteward を終了する。
+完了できない項目があると、セットアップは項目名と対処を示し、DeskSteward 本体を導入しません。対処してから、もう一度実行してください。完了した項目はそのまま残ります。ログは `%SystemRoot%\Logs\DeskSteward` にあります。失敗画面の **Log file** リンクでは、インストーラ全体のログを開けます。
 
-**WiX の使用許諾（MSI をビルドする場合のみ）。** WiX v7 は、[Open Source Maintenance Fee（OSMF）の EULA](https://docs.firegiant.com/wix/osmf/) に同意しないとビルドできない。同意の方法は次の 2 つ。
+### セットアップが導入・変更するもの
 
-- `pwsh ./Build-Installer.ps1 -AcceptWixEula`: その実行だけに効く。
-- `wix eula accept wix7`: 利用者・PC ごとに 1 回（`wix` のコマンドラインツールが必要）。
+セットアップは、不足しているものだけを公式の配布元から取得し、照合してから実行します。要件を満たす導入済みのものは、入れ直しません。
 
-WiX のバイナリ版を収益活動に使い、年間総収入が US$10,000 以上の利用者には、メンテナンス料がかかる。料金の対象外でも同意は必要。アプリの利用や方法 A・B には関係しない。
+| 項目 | 無い場合に導入する版 | 導入済みのものを使う条件 |
+| --- | --- | --- |
+| .NET 11 Desktop Runtime x64 | 11.0.1 | バージョン 11 である |
+| windows_exporter | 0.32.2 | Windows サービスになっていて、0.31.0 以降である。古い版は更新を求めます |
+| PawnIO（LibreHardwareMonitor がセンサーを読むためのカーネルドライバー。プロプライエタリで無償） | 2.2.0 | 2.0 以降である |
+| LibreHardwareMonitor | 0.9.6（`%ProgramFiles%\LibreHardwareMonitor`） | 0.9.5 以降で、`%ProgramFiles%` 配下にあるか、管理者権限のログオン時タスクがすでに起動している |
+
+設定は次のように変更します。
+
+- windows_exporter: サービスを自動起動にし、DeskSteward が必要とするコレクタを有効にして、この PC 内からの接続に限ります。他の機器からは接続できなくなります。
+- LibreHardwareMonitor: Web サーバーをポート 8085・認証なしで有効にし、管理者権限で起動するログオン時タスクを登録して、受信を遮断するファイアウォール規則 `Block LibreHardwareMonitor Web Server` を作ります。設定の変更中は再起動します。サインイン中の利用者と別のアカウントで管理者の確認を承認した場合、タスクは SYSTEM で動き、使うのは `%ProgramFiles%` 配下のものだけです。SYSTEM で動くタスクや権限が上がるタスクは、既存のものを書き換えず、新しく作り直します。
+- DeskSteward: 現在の利用者だけに、`%LOCALAPPDATA%\Programs\DeskSteward` へ導入します。スタートメニューにショートカットを作り、スタートアップアプリに登録します（不要なら「設定」→「アプリ」→「スタートアップ」でオフにします）。
+
+Windows Defender ファイアウォールが無効の場合は、規則で遮断できないため、警告を示して完了します。
+
+### 依存ソフトの手動削除
+
+DeskSteward をアンインストール（「設定」→「アプリ」→「インストールされているアプリ」）しても、依存ソフトとその設定は残ります。削除する場合は、管理者権限の PowerShell で次を実行します。ほかで使っているものは飛ばしてください。
+
+1. **windows_exporter** とそのサービス。セットアップで導入したものは「インストールされているアプリ」に表示されないため、次の方法で削除します。
+
+   ```powershell
+   $entry = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -eq 'windows_exporter'
+   msiexec /x $entry.PSChildName
+   ```
+
+   winget で導入した場合は `winget uninstall --id Prometheus.WindowsExporter` を実行します。手動で登録したサービスは、`Stop-Service windows_exporter` と `Remove-Service windows_exporter` で削除します。
+
+2. **LibreHardwareMonitor** のログオン時タスク、フォルダー、ファイアウォール規則。別の場所に導入したもの（winget など）は、その場所から削除してください。
+
+   ```powershell
+   Get-ScheduledTask -TaskName "LibreHardwareMonitor*" | Unregister-ScheduledTask -Confirm:$false
+   Stop-Process -Name LibreHardwareMonitor -ErrorAction SilentlyContinue
+   Remove-Item "$env:ProgramFiles\LibreHardwareMonitor" -Recurse -Force
+   Remove-NetFirewallRule -DisplayName "Block LibreHardwareMonitor Web Server"
+   ```
+
+3. **PawnIO**: 「インストールされているアプリ」で `PawnIO` をアンインストールします。
+4. **.NET 11 Desktop Runtime**: ほかのアプリが使っていなければ、同じ画面でアンインストールします。
+
+### 方法 A2: setup.exe を作る
+
+`Build-Installer.ps1` は、**framework-dependent** ビルドを MSI（`WindowsInstaller/`）にまとめ、セットアップのバンドル（`WindowsSetup/`）に入れます。どちらも [WiX v7](https://wixtoolset.org/) のプロジェクトです。.NET 11 SDK と PowerShell 7 が必要です。ビルド時には、照合のために依存ソフトのインストーラをダウンロードします。setup.exe には同梱せず、実行時にダウンロードします。
+
+**WiX の使用許諾（インストーラをビルドする場合のみ）。** WiX v7 は、[Open Source Maintenance Fee（OSMF）の EULA](https://docs.firegiant.com/wix/osmf/) に同意しないとビルドできません。同意の方法は次の 2 つです。
+
+- `pwsh ./Build-Installer.ps1 -AcceptWixEula`: その実行だけに効きます。
+- `wix eula accept wix7`: 利用者・PC ごとに 1 回です（`wix` のコマンドラインツールが必要）。
+
+WiX のバイナリ版を収益活動に使い、年間総収入が US$10,000 以上の利用者には、メンテナンス料がかかります。料金の対象外でも同意は必要です。アプリの利用や方法 A・B・C には関係しません。
 
 ```powershell
-pwsh ./Build-Installer.ps1 -AcceptWixEula   # -> artifacts/installer/DeskSteward-<version>-x64.msi
+pwsh ./Build-Installer.ps1 -AcceptWixEula   # -> artifacts/installer/DeskSteward-<version>-x64-setup.exe
 ```
 
-MSI は未署名のため、初回実行時に SmartScreen が警告することがある。
+同じフォルダーにできる MSI は中間生成物です。
 
-### 方法 B: ソースからビルド
+### 方法 B: zip 版をダウンロード
+
+1. [Releases](../../releases) ページから `DeskSteward-vX.Y.Z-win-x64.zip` をダウンロードします。
+2. 任意の場所に展開して `DeskSteward.exe` を実行します。zip の中身は `DeskSteward.exe` 1 つだけで、どこに置いても実行できます。自己完結型なので、.NET ランタイムの追加インストールは不要です。
+3. 実行ファイルはコード署名されていないため、初回実行時に Windows SmartScreen が「認識されないアプリ」と警告することがあります。**詳細情報** → **実行** を選びます。署名証明書を持たないオープンソースの未署名バイナリでは想定内の挙動です。
+4. [zip 版の依存ソフトの導入](#zip-版の依存ソフトの導入)に従って、依存ソフトを用意します。
+
+### 方法 C: ソースからビルド
 
 ```powershell
 git clone git@github.com:siosig/DeskSteward.git
@@ -140,6 +138,68 @@ dotnet publish DeskSteward/DeskSteward.csproj -c Release -o publish/win-x64
 ```
 
 `dotnet publish` を実行すると `publish/win-x64` に `DeskSteward.exe` の 1 ファイルだけが出力される（アイコンは exe に埋め込み、`.pdb` は出力しない）。`-r`・`--self-contained` の指定も不要（プロジェクト側で win-x64・自己完結が publish 時の既定になっている）。
+
+## zip 版の依存ソフトの導入
+
+方法 A のセットアップを使う場合、この節の作業は不要です。zip 版や自分でビルドした版を使う場合にだけ実施してください。
+
+### 推奨: `winget configure`
+
+リポジトリには [WinGet 構成ファイル](https://learn.microsoft.com/ja-jp/windows/package-manager/configuration/) が同梱されており、2 つの依存ソフトの導入と DeskSteward が必要とする設定を 1 回（UAC プロンプト 1 回）で適用できます。
+
+```powershell
+winget configure validate -f .config/configuration.winget
+winget configure test     -f .config/configuration.winget
+winget configure          -f .config/configuration.winget --accept-configuration-agreements
+```
+
+これにより、windows_exporter が Windows サービスとして導入され（コレクタ: `cpu,memory,system,logical_disk,net,process,gpu`、`127.0.0.1:9182` のみで待ち受け、ファイアウォール例外なし）、LibreHardwareMonitor が winget で導入され、リモート Web サーバーがポート 8085 で有効化され、管理者権限でログオン時に起動するタスクが登録され、ポート 8085 へのインバウンド接続がブロックされます（LibreHardwareMonitor はループバック限定にできないため、ファイアウォールで代替します）。初回実行時は必要な DSC モジュール（`Microsoft.WinGet.DSC`、`PSDscResources`）が PowerShell Gallery から自動取得されます。
+
+`winget configure` の再実行は安全です（すでに望む状態の項目には手を加えません）。
+
+**windows_exporter の更新について**: `winget upgrade` はサービス稼働中の実行ファイルを差し替えられません。`Stop-Service windows_exporter` でサービスを停止してから更新し、`Start-Service windows_exporter` で再開してください。
+
+### 手動での導入
+
+`winget configure` が使えない環境では、同じ結果に手動で到達できます。
+
+1. **windows_exporter**: `winget install --id Prometheus.WindowsExporter --exact --scope machine`（または [Releases](https://github.com/prometheus-community/windows_exporter/releases) から MSI を入手）。`%ProgramData%\windows_exporter\config.yaml` を作成します。
+
+   ```yaml
+   collectors:
+     enabled: cpu,memory,system,logical_disk,net,process,gpu
+   web:
+     listen-address: 127.0.0.1:9182
+   log:
+     level: warn
+   ```
+
+   続けてサービスとして登録・起動します（管理者権限の PowerShell）。
+
+   ```powershell
+   $exe = "$env:ProgramFiles\WinGet\Links\windows_exporter.exe"
+   New-Service -Name windows_exporter -BinaryPathName "`"$exe`" --config.file=`"$env:ProgramData\windows_exporter\config.yaml`"" -DisplayName "windows_exporter" -StartupType Automatic
+   Start-Service windows_exporter
+   ```
+
+2. **LibreHardwareMonitor**: `winget install --id LibreHardwareMonitor.LibreHardwareMonitor --exact`。**管理者権限で**起動し、`Options` → `Remote Web Server` の `Port` を `8085` にして `Run` にチェックを入れます。
+
+3. **ログオン時に管理者権限で自動起動**（管理者権限の PowerShell）。
+
+   ```powershell
+   $Action    = New-ScheduledTaskAction -Execute "C:\path\to\LibreHardwareMonitor.exe"
+   $Trigger   = New-ScheduledTaskTrigger -AtLogOn
+   $Principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Highest
+   # 既定値のままだと 72 時間で停止し、バッテリー駆動では起動しない
+   $Settings  = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+   Register-ScheduledTask -TaskName "LibreHardwareMonitor" -Action $Action -Trigger $Trigger -Principal $Principal -Settings $Settings
+   ```
+
+4. **LibreHardwareMonitor の Web サーバーをネットワークから遮断**（管理者権限の PowerShell。バインドアドレスをループバック限定にできないため）。
+
+   ```powershell
+   New-NetFirewallRule -DisplayName "Block LibreHardwareMonitor Web Server" -Direction Inbound -Action Block -Protocol TCP -LocalPort 8085
+   ```
 
 ## 動作確認
 
@@ -218,8 +278,8 @@ DeskSteward.exe /powertoggle
 
 DeskSteward は、3.0.0 より前の版では WindowsMetrics という名前でした。
 
-1. MSI を実行する前、または新しい単体の `DeskSteward.exe` を起動する前に、WindowsMetrics をトレイから終了します。
-2. MSI を実行すると旧版が置き換わります。単体の exe 版を使っている場合は、旧 `WindowsMetrics.exe` を削除して新しい exe を使います。
+1. セットアップを実行する前、または新しい単体の `DeskSteward.exe` を起動する前に、WindowsMetrics をトレイから終了します。
+2. セットアップを実行すると、MSI で導入した旧版が置き換わります。単体の exe 版を使っている場合は、旧 `WindowsMetrics.exe` を削除して新しい exe を使います。
 3. DeskSteward を起動します。初回起動で、設定と状態ファイルが引き継がれます。旧キー `HKCU\Software\WindowsMetrics` と旧ログは残ります。
 
 次の点にも注意してください。
@@ -287,7 +347,7 @@ Set-ItemProperty -Path 'HKCU:\Software\DeskSteward' -Name 'WindowsExporterUrl' `
 どちらのエンドポイントにも認証がない。`process` コレクタを有効にすると、稼働中の全プロセス名と PID がポートに到達できる相手なら誰でも読める状態になる。
 
 - windows_exporter は必ず `127.0.0.1` に限定する。ファイアウォール例外を作らないこと。
-- LibreHardwareMonitor がバインドアドレスをループバックに限定できるかは未確認のため、上記のファイアウォール規則が実質的な防御になっている。維持すること。
+- LibreHardwareMonitor の Web サーバーは `127.0.0.1` に限定できません。ファイアウォール規則 `Block LibreHardwareMonitor Web Server` がネットワークからの接続を防ぐため、削除しないでください。Windows Defender ファイアウォールが無効の間は、他の機器からポート 8085 に接続できるおそれがあります。有効にするか、使用中のファイアウォールソフトで TCP ポート 8085 の受信を遮断してください。
 - 別マシンから値を見たい場合は、ポートを直接公開せず SSH でトンネルすること。
 
 天気の表示は初期状態で無効である。無効な間は、位置の取得も気象サービスへの通信も行わない。有効にすると、次の内容を HTTPS で送る。

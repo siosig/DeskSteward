@@ -8,8 +8,8 @@ A lightweight desktop helper for Windows 11 (WPF / .NET 11). Besides a system mo
 
 1. [Overview](#overview)
 2. [Requirements](#requirements)
-3. [Install the dependencies](#install-the-dependencies)
-4. [Install DeskSteward](#install-desksteward)
+3. [Install DeskSteward](#install-desksteward)
+4. [Install the dependencies for the zip version](#install-the-dependencies-for-the-zip-version)
 5. [Verify it's working](#verify-its-working)
 6. [Integrated features](#integrated-features)
 7. [Configuration](#configuration)
@@ -43,10 +43,105 @@ DeskSteward never opens a listening port of its own; it only makes outbound HTTP
 | Item | Requirement |
 | --- | --- |
 | OS | Windows 10 (21H2+) or Windows 11, or Windows Server 2016+ (windows_exporter has known compatibility issues on Server 2012 R2 and earlier) |
-| .NET | The Releases zip is self-contained (bundles its own .NET 11 runtime) — no separate install needed. Building from source requires the [.NET 11 SDK](https://dotnet.microsoft.com/download) (11.0.101 or a later 11.0.x, pinned by `global.json`). Requires an x86-64-v2 or newer CPU (any PC that meets the Windows 11 requirements qualifies). |
+| .NET | Setup installs the .NET 11 Desktop Runtime x64 if it is missing. The Releases zip is self-contained (bundles its own .NET 11 runtime) — no separate install needed. Building from source requires the [.NET 11 SDK](https://dotnet.microsoft.com/download) (11.0.101 or a later 11.0.x, pinned by `global.json`). Requires an x86-64-v2 or newer CPU (any PC that meets the Windows 11 requirements qualifies). |
 | Privileges | DeskSteward itself runs as a standard user. **LibreHardwareMonitor requires administrator rights.** windows_exporter runs as a Windows service under SYSTEM |
 
-## Install the dependencies
+## Install DeskSteward
+
+### Option A: Run Setup (recommended)
+
+`DeskSteward-<version>-x64-setup.exe` installs DeskSteward together with the software it depends on. It needs Windows 11 (x64), an internet connection, and administrator approval.
+
+1. Exit DeskSteward from the tray if it is running.
+2. Download `DeskSteward-<version>-x64-setup.exe` from the [Releases](../../releases) page and run it. A release that has no setup.exe attached can be installed with Option B.
+3. Because Setup isn't code-signed, Windows SmartScreen may show an "unrecognized app" warning. Click **More info** → **Run anyway**.
+4. Read what Setup installs and changes, check the box, install, and approve the administrator prompt.
+
+If an item cannot be completed, Setup names it, says what to do, and does not install DeskSteward. Fix the item and run Setup again; finished items are kept. Setup's logs are in `%SystemRoot%\Logs\DeskSteward`, and the **Log file** link on the failure page opens the log of the installer as a whole.
+
+### What Setup installs and changes
+
+Setup downloads only the missing items from their official sites, and verifies each download before running it. Items that already meet the requirements are not reinstalled.
+
+| Item | Installed when missing | An existing one is used when |
+| --- | --- | --- |
+| .NET 11 Desktop Runtime x64 | 11.0.1 | It is version 11 |
+| windows_exporter | 0.32.2 | It runs as a Windows service, version 0.31.0 or later. Setup asks you to update an older one |
+| PawnIO (kernel driver that LibreHardwareMonitor uses to read sensors; proprietary, free of charge) | 2.2.0 | It is version 2.0 or later |
+| LibreHardwareMonitor | 0.9.6, in `%ProgramFiles%\LibreHardwareMonitor` | It is version 0.9.5 or later, and either is under `%ProgramFiles%` or is already started by an administrator-rights logon task |
+
+Setup also changes the following.
+
+- windows_exporter: the service starts automatically, has the collectors DeskSteward needs, and accepts connections from this PC only. Other devices can no longer connect to it.
+- LibreHardwareMonitor: its web server is enabled on port 8085 without authentication, a logon task starts it with administrator rights, and a firewall rule named `Block LibreHardwareMonitor Web Server` blocks incoming connections to the port. It is restarted while its settings change. If you approve the administrator prompt with a different account than the one signed in, the task runs as SYSTEM and only a copy under `%ProgramFiles%` is used. A task that would run as SYSTEM or gain privileges is created anew instead of being edited.
+- DeskSteward: installed for the current user only in `%LOCALAPPDATA%\Programs\DeskSteward`, with a Start menu shortcut, and registered as a startup app (turn it off under Settings → Apps → Startup if you don't want it).
+
+If Windows Defender Firewall is off, Setup finishes with a warning, because the rule cannot block anything.
+
+### Remove the dependencies manually
+
+Uninstalling DeskSteward (Settings → Apps → Installed apps) keeps the dependencies and their settings. To remove them, run the following in an administrator PowerShell, skipping what you still use.
+
+1. **windows_exporter** and its service. Setup hides it from Installed apps, so uninstall it like this:
+
+   ```powershell
+   $entry = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -eq 'windows_exporter'
+   msiexec /x $entry.PSChildName
+   ```
+
+   If you installed it with winget, run `winget uninstall --id Prometheus.WindowsExporter`. A service you registered by hand is removed with `Stop-Service windows_exporter` and `Remove-Service windows_exporter`.
+
+2. **LibreHardwareMonitor**: its logon tasks, folder, and firewall rule. A copy installed elsewhere (for example by winget) has to be removed from there.
+
+   ```powershell
+   Get-ScheduledTask -TaskName "LibreHardwareMonitor*" | Unregister-ScheduledTask -Confirm:$false
+   Stop-Process -Name LibreHardwareMonitor -ErrorAction SilentlyContinue
+   Remove-Item "$env:ProgramFiles\LibreHardwareMonitor" -Recurse -Force
+   Remove-NetFirewallRule -DisplayName "Block LibreHardwareMonitor Web Server"
+   ```
+
+3. **PawnIO**: uninstall `PawnIO` under Settings → Apps → Installed apps.
+4. **.NET 11 Desktop Runtime**: uninstall it from the same list, unless another application needs it.
+
+### Option A2: Build setup.exe
+
+`Build-Installer.ps1` publishes a **framework-dependent** build, packages it as an MSI (`WindowsInstaller/`), and wraps it in the setup bundle (`WindowsSetup/`). Both are [WiX v7](https://wixtoolset.org/) projects. It needs the .NET 11 SDK and PowerShell 7, and downloads the dependency installers to verify them. The setup.exe does not contain them; it downloads them when it runs.
+
+**WiX license (building the installer only).** WiX v7 requires you to accept its [Open Source Maintenance Fee (OSMF) EULA](https://docs.firegiant.com/wix/osmf/) before it will build. Accept it in one of two ways:
+
+- `pwsh ./Build-Installer.ps1 -AcceptWixEula` — accepts for that run only.
+- `wix eula accept wix7` — once per user per PC (requires the `wix` command-line tool).
+
+If you use WiX binary releases to generate revenue and your annual gross revenue is US$10,000 or more, a maintenance fee applies; you must accept the EULA even if no fee applies to you. None of this affects running the app or Options A, B, and C.
+
+```powershell
+pwsh ./Build-Installer.ps1 -AcceptWixEula   # -> artifacts/installer/DeskSteward-<version>-x64-setup.exe
+```
+
+The MSI next to it is an intermediate file.
+
+### Option B: Download the zip
+
+1. Download `DeskSteward-vX.Y.Z-win-x64.zip` from the [Releases](../../releases) page.
+2. Extract it anywhere and run `DeskSteward.exe`. The zip contains just that one file, so you can put it in any folder and run it from there. It's self-contained; no .NET runtime install is required.
+3. Because the executable isn't code-signed, Windows SmartScreen may show an "unrecognized app" warning the first time you run it. Click **More info** → **Run anyway**. This is expected for an unsigned open-source binary — there's no code-signing certificate behind this project.
+4. Set up the dependencies as described in [Install the dependencies for the zip version](#install-the-dependencies-for-the-zip-version).
+
+### Option C: Build from source
+
+```powershell
+git clone git@github.com:siosig/DeskSteward.git
+cd DeskSteward
+dotnet build DeskSteward.slnx -c Release
+# or, to build a single self-contained DeskSteward.exe (same as the Release download):
+dotnet publish DeskSteward/DeskSteward.csproj -c Release -o publish/win-x64
+```
+
+`dotnet publish` writes exactly one file, `DeskSteward.exe`, to `publish/win-x64` (the icon is embedded in the exe and no `.pdb` is published) — no `-r`/`--self-contained` flags needed (the project targets `win-x64` and self-contained by default for publishing).
+
+## Install the dependencies for the zip version
+
+Setup (Option A) does this for you. Follow this section only if you use the zip or your own build.
 
 ### Recommended: `winget configure`
 
@@ -95,7 +190,9 @@ If `winget configure` isn't available in your environment, the same end state ca
    $Action    = New-ScheduledTaskAction -Execute "C:\path\to\LibreHardwareMonitor.exe"
    $Trigger   = New-ScheduledTaskTrigger -AtLogOn
    $Principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Highest
-   Register-ScheduledTask -TaskName "LibreHardwareMonitor" -Action $Action -Trigger $Trigger -Principal $Principal
+   # The defaults stop the task after 72 hours and do not start it on battery power.
+   $Settings  = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+   Register-ScheduledTask -TaskName "LibreHardwareMonitor" -Action $Action -Trigger $Trigger -Principal $Principal -Settings $Settings
    ```
 
 4. **Block LibreHardwareMonitor's web server from the network** (administrator PowerShell; its bind address cannot be restricted to loopback):
@@ -103,43 +200,6 @@ If `winget configure` isn't available in your environment, the same end state ca
    ```powershell
    New-NetFirewallRule -DisplayName "Block LibreHardwareMonitor Web Server" -Direction Inbound -Action Block -Protocol TCP -LocalPort 8085
    ```
-
-## Install DeskSteward
-
-### Option A: Download the release (recommended)
-
-1. Download `DeskSteward-vX.Y.Z-win-x64.zip` from the [Releases](../../releases) page.
-2. Extract it anywhere and run `DeskSteward.exe`. The zip contains just that one file, so you can put it in any folder and run it from there. It's self-contained; no .NET runtime install is required.
-3. Because the executable isn't code-signed, Windows SmartScreen may show an "unrecognized app" warning the first time you run it. Click **More info** → **Run anyway**. This is expected for an unsigned open-source binary — there's no code-signing certificate behind this project.
-
-### Option A2: Build the framework-dependent MSI installer
-
-`WindowsInstaller/` is a [WiX v7](https://wixtoolset.org/) project that packages a **framework-dependent** build (it needs the [.NET 11 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/11.0) installed; the MSI refuses to install without it). It installs per user to `%LOCALAPPDATA%\Programs\DeskSteward` (no administrator rights), adds a Start menu shortcut, and registers DeskSteward as a startup app (turn it off under Settings → Apps → Startup if you don't want it). Running the MSI over an installed older or same version removes it and installs again; exit DeskSteward from the tray first.
-
-**WiX license (building the MSI only).** WiX v7 requires you to accept its [Open Source Maintenance Fee (OSMF) EULA](https://docs.firegiant.com/wix/osmf/) before it will build. Accept it in one of two ways:
-
-- `pwsh ./Build-Installer.ps1 -AcceptWixEula` — accepts for that run only.
-- `wix eula accept wix7` — once per user per PC (requires the `wix` command-line tool).
-
-If you use WiX binary releases to generate revenue and your annual gross revenue is US$10,000 or more, a maintenance fee applies; you must accept the EULA even if no fee applies to you. None of this affects running the app or Options A and B.
-
-```powershell
-pwsh ./Build-Installer.ps1 -AcceptWixEula   # -> artifacts/installer/DeskSteward-<version>-x64.msi
-```
-
-The MSI is unsigned, so SmartScreen may warn on first run.
-
-### Option B: Build from source
-
-```powershell
-git clone git@github.com:siosig/DeskSteward.git
-cd DeskSteward
-dotnet build DeskSteward.slnx -c Release
-# or, to build a single self-contained DeskSteward.exe (same as the Release download):
-dotnet publish DeskSteward/DeskSteward.csproj -c Release -o publish/win-x64
-```
-
-`dotnet publish` writes exactly one file, `DeskSteward.exe`, to `publish/win-x64` (the icon is embedded in the exe and no `.pdb` is published) — no `-r`/`--self-contained` flags needed (the project targets `win-x64` and self-contained by default for publishing).
 
 ## Verify it's working
 
@@ -218,8 +278,8 @@ The integrated features keep their settings as JSON in the `settings` value of t
 
 DeskSteward was called WindowsMetrics before version 3.0.0.
 
-1. Exit WindowsMetrics from its tray icon before you run the MSI or start the new standalone `DeskSteward.exe`.
-2. Install with the MSI, which replaces the old version, or, if you use the standalone exe, delete the old `WindowsMetrics.exe` and use the new one.
+1. Exit WindowsMetrics from its tray icon before you run Setup or start the new standalone `DeskSteward.exe`.
+2. Install with Setup, which replaces the old MSI version, or, if you use the standalone exe, delete the old `WindowsMetrics.exe` and use the new one.
 3. Start DeskSteward. On the first start it takes over your settings and state files. The old registry key `HKCU\Software\WindowsMetrics` and the old logs remain.
 
 Also note the following.
@@ -287,7 +347,7 @@ Set-ItemProperty -Path 'HKCU:\Software\DeskSteward' -Name 'WindowsExporterUrl' `
 Neither endpoint requires authentication. With the `process` collector enabled, every running process name and PID is readable over plain HTTP to whoever can reach the port.
 
 - windows_exporter must always be bound to `127.0.0.1` — never add a firewall exception for it.
-- LibreHardwareMonitor's bind address restriction is unconfirmed, so the firewall rule from the setup steps above is what actually keeps it off the network — keep it in place.
+- LibreHardwareMonitor's web server cannot be restricted to `127.0.0.1`, so the firewall rule `Block LibreHardwareMonitor Web Server` is what keeps it off the network — keep it in place. While Windows Defender Firewall is off, other devices may reach port 8085; turn it on, or block inbound TCP port 8085 in your firewall software.
 - If you need to view these values from another machine, tunnel over SSH rather than exposing the ports directly.
 
 The weather display is off by default. While it is off, DeskSteward does not read your location or contact any weather service. Turning it on sends the following over HTTPS.
